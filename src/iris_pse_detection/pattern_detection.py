@@ -357,7 +357,9 @@ class PatternDetection:
 
         # Get bounding rect
         rect = cv2.minAreaRect(np.array(pattern_contour))
-        box = cv2.boxPoints(rect).astype(np.int32)
+        # C++ converts Point2f to Point with saturate_cast (cvRound: nearest,
+        # ties to even); astype would truncate toward zero.
+        box = np.rint(cv2.boxPoints(rect)).astype(np.int32)
 
         # Create pattern region mask
         pattern_region_mask = np.zeros(thresh_ift.shape, dtype=np.uint8)
@@ -443,7 +445,8 @@ class PatternDetection:
         """Group contours by shape similarity."""
         similar_contours = []
 
-        for i in range(len(contours)):
+        # C++ starts at 1: contour 0 is compared against but never seeds a group
+        for i in range(1, len(contours)):
             group = [contours[i]]
 
             for j in range(len(contours)):

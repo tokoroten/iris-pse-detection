@@ -8,6 +8,8 @@
 
 from dataclasses import dataclass
 
+import numpy as np
+
 from iris_pse_detection.result import FlashResult, PatternResult
 
 
@@ -20,8 +22,15 @@ def ms_to_timespan(ms: int) -> str:
 
 
 def proportion_to_percentage(proportion: float) -> str:
-    """Convert proportion (0-1) to percentage string."""
-    return f"{proportion * 100:.2f}%"
+    """Convert proportion (0-1) to a percentage string like C++ IRIS.
+
+    C++ ``FrameData::proportionToPercentage`` multiplies in ``float``, formats
+    with ``std::to_string`` (6 decimals) and truncates to 2 decimals, so
+    66.6667 % becomes "66.66%", not "66.67%".
+    """
+    value = np.float32(np.float32(proportion) * np.float32(100))
+    text = f"{float(value):f}"
+    return text[: text.find(".") + 3] + "%"
 
 
 @dataclass

@@ -84,6 +84,13 @@ class VideoAnalyser:
         if not self._video_is_open(source_video, video):
             raise RuntimeError(f"Could not open video: {source_video}")
 
+        if self.video_info.fps <= 0:
+            video.release()
+            raise RuntimeError(
+                f"Could not determine the frame rate of {source_video}; "
+                "every time window depends on it"
+            )
+
         try:
             self._init(source_video, output_json)
             self._set_optimal_cv_threads(self.video_info.frame_size)
@@ -137,13 +144,15 @@ class VideoAnalyser:
 
                     # Update progress
                     num_frames += 1
-                    progress = num_frames / self.video_info.frame_count * 100
-                    if progress_callback:
-                        progress_callback(progress)
+                    # Some containers report no frame count: skip progress then
+                    if self.video_info.frame_count > 0:
+                        progress = num_frames / self.video_info.frame_count * 100
+                        if progress_callback:
+                            progress_callback(progress)
 
-                    if int(progress) % 10 == 0 and int(progress) != last_percentage:
-                        last_percentage = int(progress)
-                        print(f"Analysed {last_percentage}%")
+                        if int(progress) % 10 == 0 and int(progress) != last_percentage:
+                            last_percentage = int(progress)
+                            print(f"Analysed {last_percentage}%")
 
                     # Read next frame
                     ret, frame = video.read()
@@ -288,7 +297,7 @@ class VideoAnalyser:
         ``math.floor(x + 0.5)`` matches ``std::round`` for positive values
         (Python's ``round`` rounds halves to even).
         """
-        if raw_fps <= 0:
+        if not math.isfinite(raw_fps) or raw_fps <= 0:
             return 0
         return int(math.floor(raw_fps + 0.5))
 
@@ -342,8 +351,9 @@ class VideoAnalyser:
             self._flash_detection.transition_tracker.lum_pass_with_warning
             or self._flash_detection.transition_tracker.red_pass_with_warning
         ):
+            # Like C++ FlashDetection::setResult: the warning is reported in
+            # overall_result and the incident counts, not in results
             result.overall_result = AnalysisResult.PassWithWarning
-            result.results.append(AnalysisResult.PassWithWarning)
 
         # Copy incident counts
         result.total_luminance_incidents = self._flash_detection.luminance_incidents

@@ -81,6 +81,43 @@ DEFAULT_SRGB_VALUES = [
 ]
 
 
+def _strip_json_comments(text: str) -> str:
+    """Remove // and /* */ comments outside JSON strings.
+
+    The C++ original parses appsettings.json with comments allowed. Cutting
+    each line at the first "//" would also cut string values such as
+    "//server/share/".
+    """
+    out = []
+    i, n = 0, len(text)
+    in_string = False
+    while i < n:
+        c = text[i]
+        if in_string:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == '"':
+                in_string = False
+            i += 1
+        elif c == '"':
+            in_string = True
+            out.append(c)
+            i += 1
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+        elif text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
 @dataclass
 class FlashParams:
     """Parameters for flash detection."""
@@ -158,21 +195,13 @@ class Configuration:
         config_path = Path(path) / "appsettings.json"
 
         if not config_path.exists():
-            # Return default configuration
+            # Keep working with the defaults, but say so: a mistyped path would
+            # otherwise silently analyse with thresholds the user did not choose
+            print(f"WARNING: {config_path} not found, using default configuration")
             return cls()
 
-        with open(config_path) as f:
-            # Remove comments from JSON (not standard but used in the original)
-            content = f.read()
-            # Simple comment removal (single-line comments)
-            lines = []
-            for line in content.split("\n"):
-                comment_idx = line.find("//")
-                if comment_idx >= 0:
-                    line = line[:comment_idx]
-                lines.append(line)
-            content = "\n".join(lines)
-            data = json.loads(content)
+        with open(config_path, encoding="utf-8") as f:
+            data = json.loads(_strip_json_comments(f.read()))
 
         config = cls()
 

@@ -129,17 +129,17 @@ result.pattern_fail_frames   # パターン不合格フレーム数
 | `PatternDetectedLines` | 検出されたストライプ線の数 |
 | `PatternFrameResult` | パターン結果コード（0-1） |
 
-### JSON出力 (`Results/video_Result.json`)
+### JSON出力 (`Results/<動画ファイル名>/result.json`)
 
 `--json` フラグまたは `output_json=True` で生成されます。
 
 ```json
 {
-  "VideoLen": 10.5,
+  "VideoLen": 10500.0,
   "AnalysisTime": 1234,
   "TotalFrames": 315,
-  "OverallResult": "Pass",
-  "Results": ["Pass", "Pass", "PassWithWarning", ...],
+  "OverallResult": "PassWithWarning",
+  "Results": [],
   "TotalLuminanceIncidents": {
     "ExtendedFailFrames": 0,
     "FlashFailFrames": 0,
@@ -155,6 +155,8 @@ result.pattern_fail_frames   # パターン不合格フレーム数
   "PatternFailFrames": 0
 }
 ```
+
+`Results` には検出された失敗の種類が入ります（Pass の場合は空）。警告は C++ 版と同じく `OverallResult` と `PassWithWarningFrames` で表し、`Results` には入りません。
 
 ---
 

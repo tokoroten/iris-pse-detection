@@ -129,17 +129,17 @@ Always generated. Contains per-frame analysis data.
 | `PatternDetectedLines` | Number of detected stripe lines |
 | `PatternFrameResult` | Pattern result code (0-1) |
 
-### JSON Output (`Results/video_Result.json`)
+### JSON Output (`Results/<video file name>/result.json`)
 
 Generated when using `--json` flag or `output_json=True`.
 
 ```json
 {
-  "VideoLen": 10.5,
+  "VideoLen": 10500.0,
   "AnalysisTime": 1234,
   "TotalFrames": 315,
-  "OverallResult": "Pass",
-  "Results": ["Pass", "Pass", "PassWithWarning", ...],
+  "OverallResult": "PassWithWarning",
+  "Results": [],
   "TotalLuminanceIncidents": {
     "ExtendedFailFrames": 0,
     "FlashFailFrames": 0,
@@ -155,6 +155,8 @@ Generated when using `--json` flag or `output_json=True`.
   "PatternFailFrames": 0
 }
 ```
+
+`Results` lists the failure types found (empty when the video passes). A warning is reported in `OverallResult` and the `PassWithWarningFrames` counts, not in `Results`, as in the C++ original.
 
 ---
 

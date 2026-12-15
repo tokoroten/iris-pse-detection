@@ -8,7 +8,7 @@ Python 移植と C++ の一致性を確認する過程で見つけた、上流 [
 上流に PR を出すかどうかは「PR」欄で判断します。
 
 一致性確認の参照ビルドは、6b901de に U-01 と U-02 の修正を加えた
-[tokoroten/IRIS `iris-py-reference`](https://github.com/tokoroten/IRIS/tree/iris-py-reference)（9e16cc1）です。
+[tokoroten/IRIS `iris-py-reference`](https://github.com/tokoroten/IRIS/tree/iris-py-reference)（b4d52f0）です。
 この参照ビルドと、`make_test_videos.py` の合成動画 16 本、上流テスト動画 15 本、issue #1 の動画 5 本で、`compare.py --strict` を実行しました。
 framedata.csv と pattern_metrics.csv はバイト単位で一致しています。
 

@@ -8,6 +8,7 @@
 
 import json
 import math
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -30,6 +31,9 @@ class VideoInfo:
     frame_count: int = 0
     duration: float = 0.0
     frame_size: tuple[int, int] = (0, 0)  # (width, height)
+    start_frame: int = 0
+    end_frame: int = -1  # -1: no limit (frame count unknown)
+    end_requested: bool = False  # end_frame came from the caller, not the metadata
 
 
 class VideoAnalyser:
@@ -67,6 +71,8 @@ class VideoAnalyser:
         source_video: str,
         output_json: bool = False,
         progress_callback: Callable[[float], None] | None = None,
+        start_frame: int | None = None,
+        end_frame: int | None = None,
     ) -> Result:
         """
         Analyze a video file for photosensitivity hazards.
@@ -75,6 +81,14 @@ class VideoAnalyser:
             source_video: Path to video file
             output_json: If True, save results to JSON files
             progress_callback: Optional callback(progress: float) for updates
+            start_frame: First frame position to analyse (C++ ``SetStartFrame``)
+            end_frame: Frame position to stop before (C++ ``SetEndFrame``).
+                Must be below the frame count. Without it the video is read
+                to the end, whatever frame count the container reports.
+
+        Raises:
+            RuntimeError: The video cannot be read, or the requested range
+                could not be read to its end.
 
         Returns:
             Result with analysis outcome
@@ -84,6 +98,14 @@ class VideoAnalyser:
         if not self._video_is_open(source_video, video):
             raise RuntimeError(f"Could not open video: {source_video}")
 
+        try:
+            self._set_video_frame_range(start_frame, end_frame)
+        except ValueError:
+            video.release()
+            raise
+        if self.video_info.start_frame > 0:
+            video.set(cv2.CAP_PROP_POS_FRAMES, self.video_info.start_frame)
+
         if self.video_info.fps <= 0:
             video.release()
             raise RuntimeError(
@@ -91,16 +113,30 @@ class VideoAnalyser:
                 "every time window depends on it"
             )
 
+        # The C++ build's OpenCV (vcpkg) has no Intel IPP, and the IPP code
+        # paths in OpenCV-Python round differently enough to change pattern
+        # results, so IPP is switched off for the analysis and restored after.
+        use_ipp = cv2.ipp.useIPP()
+        cv2.ipp.setUseIPP(False)
         try:
             self._init(source_video, output_json)
             self._set_optimal_cv_threads(self.video_info.frame_size)
 
-            # Read first frame
+            # The first frame is analysed as position start (CSV "Frame"
+            # start + 1) and the loop runs to the end of the range. Upstream
+            # 6b901de starts one position late and drops the last frame
+            # (tools/cpp_reference/UPSTREAM_ISSUES.md U-02).
+            num_frames = self.video_info.start_frame
             ret, frame = video.read()
-            if not ret:
+            if not ret or frame is None:
                 raise RuntimeError("Could not read first frame")
+            # Only a requested end limits the loop. The container's frame
+            # count can be an estimate: C++ stops there and can leave the end
+            # of the video unanalysed; the port reads to the end of the video.
+            end = self.video_info.end_frame if self.video_info.end_requested else -1
+            assert self._flash_detection is not None
+            self._flash_detection.start_frame = num_frames
 
-            num_frames = 0
             last_percentage = 0
 
             print("Video analysis started")
@@ -114,10 +150,11 @@ class VideoAnalyser:
             csv_path = Path(self._frame_data_path)
             csv_path.parent.mkdir(parents=True, exist_ok=True)
 
-            with open(csv_path, "w") as csv_file:
+            # LF line endings on every platform, like the C++ data logger
+            with open(csv_path, "w", newline="\n") as csv_file:
                 csv_file.write(FrameData.csv_columns() + "\n")
 
-                while ret and frame is not None:
+                while ret and frame is not None and (end < 0 or num_frames < end):
                     # Create frame data
                     time_ms = int(1000.0 * num_frames / self.video_info.fps)
                     data = FrameData.create(num_frames + 1, time_ms)
@@ -146,7 +183,8 @@ class VideoAnalyser:
                     num_frames += 1
                     # Some containers report no frame count: skip progress then
                     if self.video_info.frame_count > 0:
-                        progress = num_frames / self.video_info.frame_count * 100
+                        analysed = num_frames - self.video_info.start_frame
+                        progress = min(100.0, analysed / self.video_info.frame_count * 100)
                         if progress_callback:
                             progress_callback(progress)
 
@@ -160,6 +198,7 @@ class VideoAnalyser:
             end_time = time.time()
             elapsed_ms = int((end_time - start_time) * 1000)
             print("Video analysis ended")
+            self._check_frames_read(num_frames)
             print(f"Elapsed time: {elapsed_ms} ms")
 
             # Build result
@@ -182,6 +221,7 @@ class VideoAnalyser:
         finally:
             self._deinit()
             video.release()
+            cv2.ipp.setUseIPP(use_ipp)
 
     def _init(self, video_path: str, output_json: bool) -> None:
         """Initialize detection components."""
@@ -191,8 +231,9 @@ class VideoAnalyser:
             prop = self.config.frame_resize_proportion
             print(f"Resizing frames at: {prop * 100}%")
             frame_size = (
-                int(frame_size[0] * prop),
-                int(frame_size[1] * prop),
+                # float multiplication as in C++
+                int(np.float32(frame_size[0]) * np.float32(prop)),
+                int(np.float32(frame_size[1]) * np.float32(prop)),
             )
             self.video_info.frame_size = frame_size
 
@@ -231,6 +272,8 @@ class VideoAnalyser:
 
     def _deinit(self) -> None:
         """Clean up detection components."""
+        if self._pattern_detection is not None:
+            self._pattern_detection.close_metrics_dump()
         self._flash_detection = None
         self._pattern_detection = None
 
@@ -259,7 +302,36 @@ class VideoAnalyser:
             # Get luminance frame from flash detection
             luminance = self._flash_detection.luminance.current_frame
             if luminance is not None:
-                self._pattern_detection.check_frame(luminance, frame_index, data)
+                self._pattern_detection.check_frame(
+                    luminance, frame_index, data, bgr_frame=frame
+                )
+
+    def _check_frames_read(self, num_frames: int) -> None:
+        """Compare the frames read with the range and fix up the frame count.
+
+        ``num_frames`` is the position after the last analysed frame.
+        """
+        info = self.video_info
+        if info.end_requested:
+            if num_frames < info.end_frame:
+                # Passing on a range that was not fully read would hide content
+                raise RuntimeError(
+                    f"Could only read frames {info.start_frame} to {num_frames - 1} "
+                    f"of the requested range {info.start_frame} to {info.end_frame - 1}"
+                )
+            return
+        if num_frames == info.end_frame:
+            return
+        if info.end_frame >= 0:
+            print(
+                f"WARNING: the video reports {info.end_frame} frames but "
+                f"{num_frames} could be read; the result covers the frames read",
+                file=sys.stderr,
+            )
+        # The result describes what was analysed (also when no count was reported)
+        info.end_frame = num_frames
+        info.frame_count = num_frames - info.start_frame
+        info.duration = num_frames / info.fps
 
     def _video_is_open(self, source_video: str, video: cv2.VideoCapture) -> bool:
         """Check if video is open and get metadata."""
@@ -287,6 +359,33 @@ class VideoAnalyser:
 
         return True
 
+    def _set_video_frame_range(self, start_frame: int | None, end_frame: int | None) -> None:
+        """Validate the analysed range (C++ ``SetVideoFrameRange``).
+
+        The frame count afterwards is the length of the range, as in C++.
+        """
+        info = self.video_info
+        total = info.frame_count
+        # -1 means "not set", as in C++
+        start_frame = None if start_frame == -1 else start_frame
+        end_frame = None if end_frame == -1 else end_frame
+        start = 0 if start_frame is None else start_frame
+        if start < 0 or (start_frame is not None and total > 0 and start >= total):
+            raise ValueError("Start frame is greater than the total number of frames in video")
+        if end_frame is None:
+            end = total if total > 0 else -1
+        elif end_frame < 0 or (total > 0 and end_frame >= total):
+            raise ValueError("End frame is greater than the total number of frames in video")
+        else:
+            end = end_frame
+        if 0 <= end <= start:
+            # C++ would go on with a negative frame count; reject instead
+            raise ValueError("End frame must be greater than the start frame")
+        info.start_frame, info.end_frame = start, end
+        info.end_requested = end_frame is not None
+        if end >= 0:
+            info.frame_count = end - start
+
     @staticmethod
     def _get_video_fps(raw_fps: float) -> int:
         """Convert the container frame rate to the integer FPS used for analysis.
@@ -299,7 +398,8 @@ class VideoAnalyser:
         """
         if not math.isfinite(raw_fps) or raw_fps <= 0:
             return 0
-        return int(math.floor(raw_fps + 0.5))
+        # C++ divides in float: round to float32 first (29.499999 -> 29.5 -> 30)
+        return int(math.floor(float(np.float32(raw_fps)) + 0.5))
 
     def _set_optimal_cv_threads(self, frame_size: tuple) -> None:
         """Set optimal OpenCV thread count based on resolution."""
@@ -325,6 +425,8 @@ class VideoAnalyser:
         result.video_len = self.video_info.duration * 1000
         result.analysis_time = elapsed_ms
         result.total_frames = self.video_info.frame_count
+        result.frame_start = self.video_info.start_frame
+        result.frame_end = max(self.video_info.end_frame, 0)
 
         # Flash results
         if self._flash_detection.flash_fail:

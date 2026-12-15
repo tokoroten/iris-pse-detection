@@ -17,6 +17,16 @@ from iris_pse_detection.configuration import FlashParams
 from iris_pse_detection.frame_window import FpsFrameWindow
 
 
+def f32(value: float) -> float:
+    """``value`` rounded to float32, as C++ stores it in a ``float``.
+
+    The flash arithmetic below is done in C++ ``float``. One +, -, * or / of
+    float32 values computed in double and rounded once gives the float32
+    result exactly, so rounding after each step reproduces it.
+    """
+    return float(np.float32(value))
+
+
 def _cv_mean(frame: np.ndarray) -> float:
     """Frame mean computed like C++ ``Flash::FrameMean``.
 
@@ -57,7 +67,8 @@ class Flash(ABC):
         self.fps = fps
         self.params = flash_params
         self.frame_size = frame_size[0] * frame_size[1]  # total pixels
-        self.safe_area = int(self.frame_size * flash_params.area_proportion)
+        # int * float in C++: float multiplication, truncated to int
+        self.safe_area = int(f32(f32(self.frame_size) * f32(flash_params.area_proportion)))
 
         self.current_frame: np.ndarray | None = None
         self.last_frame: np.ndarray | None = None
@@ -117,11 +128,11 @@ class Flash(ABC):
             Average difference if safe area exceeded, 0 otherwise
         """
         # Count non-zero pixels (where change occurred)
-        variation = np.count_nonzero(frame_difference)
-        self.flash_area = variation / self.frame_size
+        variation = int(np.count_nonzero(frame_difference))
+        self.flash_area = f32(f32(variation) / f32(self.frame_size))
 
         if variation >= self.safe_area:
-            return self.avg_current_frame - self.avg_last_frame
+            return f32(self.avg_current_frame - self.avg_last_frame)
 
         return 0.0
 
@@ -148,12 +159,13 @@ class Flash(ABC):
         """
         # Check darker frame luminance (not applicable to red saturation)
         darker_diff = min(self.avg_last_frame, self.avg_current_frame)
+        threshold = f32(threshold)  # FlashParams fields are float in C++
 
         # If tendency hasn't changed and last avg was a transition
         if self._same_sign(last_avg_diff_acc, avg_diff_acc) and abs(last_avg_diff_acc) >= threshold:
             return False
         # Check if current value indicates a transition
-        elif abs(avg_diff_acc) >= threshold and darker_diff < self.params.dark_threshold:
+        elif abs(avg_diff_acc) >= threshold and darker_diff < f32(self.params.dark_threshold):
             return True
 
         return False
@@ -173,18 +185,19 @@ class Flash(ABC):
         Returns:
             CheckTransitionResult with transition status
         """
+        avg_diff, last_avg_diff_acc = f32(avg_diff), f32(last_avg_diff_acc)
         result = CheckTransitionResult(last_avg_diff_acc=last_avg_diff_acc)
 
         if self._same_sign(last_avg_diff_acc, avg_diff):
             # Remove excess frames from window (0 or 1 frame)
             frames_to_remove = self.window.frames_to_remove
             while frames_to_remove > 0 and len(self._avg_diff_in_second) > 0:
-                last_avg_diff_acc -= self._avg_diff_in_second[0]
+                last_avg_diff_acc = f32(last_avg_diff_acc - self._avg_diff_in_second[0])
                 self._avg_diff_in_second.popleft()  # O(1) with deque
                 frames_to_remove -= 1
 
             self._avg_diff_in_second.append(avg_diff)
-            avg_diff += last_avg_diff_acc  # Accumulate value
+            avg_diff = f32(avg_diff + last_avg_diff_acc)  # Accumulate value
         else:
             # Reset window when sign changes
             self.window.reset()

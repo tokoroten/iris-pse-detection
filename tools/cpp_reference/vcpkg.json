@@ -1,0 +1,37 @@
+{
+  "name": "iris",
+  "version-string": "1.0.0",
+  "dependencies": [
+    "gtest",
+    "nlohmann-json",
+    "spdlog",
+    "giflib",
+    {
+      "name": "opencv",
+      "default-features": false,
+      "features": [
+        "ffmpeg",
+        "dnn",
+        "jpeg",
+        "png",
+        "quirc",
+        "tiff",
+        "webp"
+      ]
+    },
+    {
+      "name": "opencv4",
+      "default-features": false,
+      "features": [
+        "ffmpeg",
+        "dnn",
+        "jpeg",
+        "png",
+        "quirc",
+        "tiff",
+        "webp"
+      ]
+    }
+  ],
+  "builtin-baseline": "0affe8710a4a5b26328e909fe1ad7146df39d108"
+}

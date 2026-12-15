@@ -5,7 +5,7 @@
 
 Python port of [IRIS](https://github.com/electronicarts/IRIS) - Electronic Arts' photosensitive epilepsy risk detection library.
 
-IRIS analyzes video content to detect flash patterns that may trigger seizures in people with photosensitive epilepsy, aiming to implement detection methods described in W3C WCAG and ISO 9241-391.
+IRIS analyzes video content to detect flash patterns that may trigger seizures in people with photosensitive epilepsy. This package is a Python port of EA's IRIS; its detection logic and default thresholds follow the original, which EA describes as based on publicly available guidelines. Neither IRIS nor this port is certified against, or verified to comply with, any standard such as W3C WCAG or ISO 9241-391.
 
 ## Installation
 

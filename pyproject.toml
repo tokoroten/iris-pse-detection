@@ -1,6 +1,6 @@
 [project]
 name = "iris-pse-detection"
-version = "1.1.3"
+version = "1.2.0"
 description = "Python port of EA's IRIS - Photosensitive epilepsy risk detection for video content"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,7 +26,7 @@ classifiers = [
 
 dependencies = [
     "numpy>=1.22",
-    "opencv-python>=4.6",
+    "opencv-python>=4.10.0.84",
 ]
 
 [project.urls]

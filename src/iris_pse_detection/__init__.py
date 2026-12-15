@@ -20,7 +20,7 @@ from iris_pse_detection.frame_data import FrameData
 from iris_pse_detection.result import AnalysisResult, FlashResult, PatternResult, Result
 from iris_pse_detection.video_analyser import VideoAnalyser
 
-__version__ = "1.1.3"
+__version__ = "1.2.0"
 __all__ = [
     "VideoAnalyser",
     "Configuration",

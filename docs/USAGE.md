@@ -219,6 +219,11 @@ The video contains dangerous flash sequences. Consider:
 
 ## References
 
+These documents are background reading. This package is a port of EA's IRIS and uses its thresholds, which are based on publicly available guidelines but are not identical to any one standard, and nothing here has been verified for compliance:
+
+- Flash thresholds follow WCAG 2.x and ITU-R BT.1702 closely, but the area is 25% of the whole frame (WCAG uses 25% of a 10° visual field), and red flashes use the WCAG 2.0 formula `(R-G-B)x320 > 20` rather than the CIE 1976 UCS definition used since WCAG 2.1 (2022).
+- WCAG has no criterion for spatial patterns. IRIS's pattern thresholds (0.5 s, 25% area, stripe count) relate to the expert consensus of Harding et al. (Epilepsia, 2005) and Wilkins et al. (2005), and IRIS counts light and dark stripes together rather than light-dark pairs.
+
 - [W3C WCAG 2.1 - Three Flashes or Below Threshold](https://www.w3.org/WAI/WCAG21/Understanding/three-flashes-or-below-threshold.html)
 - [ISO 9241-391:2016 - Ergonomics of human-system interaction](https://www.iso.org/standard/56350.html)
 - [Original IRIS Project](https://github.com/electronicarts/IRIS)

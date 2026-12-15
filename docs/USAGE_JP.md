@@ -219,6 +219,11 @@ Luminance Extended Failures: 12
 
 ## 参考資料
 
+以下は背景資料です。本パッケージは EA の IRIS の移植で、閾値もオリジナルのものを使っています。これらは公開ガイドラインに基づくものですが、特定の規格とは一致しておらず、規格への準拠は検証していません。
+
+- フラッシュの閾値は WCAG 2.x や ITU-R BT.1702 とほぼ同じです。ただし面積はフレーム全体の 25% です（WCAG は視野 10° の 25%）。赤色フラッシュは WCAG 2.0 の式 `(R-G-B)x320 > 20` を使っており、WCAG 2.1 (2022) 以降の CIE 1976 UCS による定義ではありません。
+- WCAG には空間パターン（縞模様）の基準はありません。IRIS のパターン閾値（0.5 秒、面積 25%、縞の本数）は Harding ら (Epilepsia, 2005) の専門家コンセンサスや Wilkins ら (2005) に関連するものです。また、IRIS は明暗のペア数ではなく、明るい縞と暗い縞を合わせた本数を数えます。
+
 - [W3C WCAG 2.1 - 3回のせん光、または閾値以下](https://www.w3.org/WAI/WCAG21/Understanding/three-flashes-or-below-threshold.html)
 - [ISO 9241-391:2016 - 人間工学](https://www.iso.org/standard/56350.html)
 - [オリジナル IRIS プロジェクト](https://github.com/electronicarts/IRIS)

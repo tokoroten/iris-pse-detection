@@ -6,7 +6,7 @@
 
 """Pattern detection for IRIS analysis using Fourier transform."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import List, Tuple
 
 import cv2
@@ -14,6 +14,7 @@ import numpy as np
 
 from iris_pse_detection.configuration import PatternDetectionParams
 from iris_pse_detection.frame_data import FrameData, proportion_to_percentage
+from iris_pse_detection.frame_window import Counter, FpsFrameWindow
 from iris_pse_detection.result import PatternResult
 
 
@@ -34,38 +35,6 @@ class Pattern:
     n_components: int = 0
     avg_dark_luminance: float = 0.0
     avg_light_luminance: float = 0.0
-
-
-@dataclass
-class PatternCounter:
-    """Counter for tracking pattern frames within time window."""
-    count: List[int] = field(default_factory=lambda: [0])
-    current: int = 0
-    passed: int = 0
-
-    def update_current(self, add: bool) -> None:
-        """Update current frame's pattern count."""
-        if not self.count:
-            self.count.append(1 if add else 0)
-            self.current = 1 if add else 0
-            return
-
-        if add:
-            self.count.append(self.count[-1] + 1)
-        else:
-            self.count.append(self.count[-1])
-
-        self.current = self.count[-1] - self.passed
-
-    def update_passed(self) -> None:
-        """Update passed count when frame exits time window."""
-        if self.count:
-            self.passed = self.count[0]
-            self.count.pop(0)
-
-        if not self.count:
-            self.passed = 0
-            self.current = 0
 
 
 class FourierTransform:
@@ -266,8 +235,8 @@ class PatternDetection:
 
         # Time window tracking
         self.frame_time_thresh = int(fps * params.time_threshold)
-        self.pattern_frame_count = PatternCounter()
-        self.pattern_frame_count.count = [0]
+        self.window = FpsFrameWindow(self.frame_time_thresh)
+        self.pattern_frame_count = Counter()
 
         # Center point for FFT
         self.center_point = (self.scale_size[0] // 2, self.scale_size[1] // 2)
@@ -275,7 +244,6 @@ class PatternDetection:
         # Results
         self._is_fail = False
         self.pattern_fail_frames = 0
-        self._frame_count = 0
 
     def check_frame(
         self,
@@ -291,7 +259,7 @@ class PatternDetection:
             frame_pos: Current frame position
             data: FrameData to update with results
         """
-        self._frame_count += 1
+        self.window.add_frame()
         pattern = self._detect_pattern(luminance_frame, frame_pos)
 
         harmful = False
@@ -508,9 +476,7 @@ class PatternDetection:
         full exactly one frame leaves it per new frame (``GetFramesToRemove``
         returns 0 or 1).
         """
-        frames_in_window = self.frame_time_thresh
-
-        if self.pattern_frame_count.current >= frames_in_window:
+        if self.pattern_frame_count.current >= self.window.current_frame_num:
             data.pattern_frame_result = PatternResult.Fail
             self._is_fail = True
             self.pattern_fail_frames += 1
@@ -518,7 +484,7 @@ class PatternDetection:
             data.pattern_frame_result = PatternResult.Pass
 
         # Remove the frame leaving the window (0 or 1 per frame)
-        if self._frame_count > self.frame_time_thresh:
+        for _ in range(self.window.frames_to_remove):
             self.pattern_frame_count.update_passed()
 
     @property

@@ -67,7 +67,6 @@ class FlashDetection:
         # State for accumulating differences
         self._last_lum_avg_diff_acc: float = 0.0
         self._last_red_avg_diff_acc: float = 0.0
-        self._frame_count: int = 0
 
     def set_current_frame(self, bgr_frame: np.ndarray) -> None:
         """
@@ -93,8 +92,6 @@ class FlashDetection:
         Returns:
             FrameData with analysis results
         """
-        self._frame_count += 1
-
         # Calculate time in milliseconds
         time_ms = int((frame_pos / self.fps) * 1000) if self.fps > 0 else 0
         data = FrameData.create(frame_pos, time_ms)

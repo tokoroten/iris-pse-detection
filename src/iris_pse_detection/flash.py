@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 
 from iris_pse_detection.configuration import FlashParams
+from iris_pse_detection.frame_window import FpsFrameWindow
 
 
 def _cv_mean(frame: np.ndarray) -> float:
@@ -69,10 +70,8 @@ class Flash(ABC):
         # Track average differences within current second window
         self._avg_diff_in_second: deque = deque([0.0])
 
-        # Frame manager state (like FpsFrameManager in C++)
-        self._max_frames: int = fps * self.TIME_WINDOW  # fps frames = 1 second
-        self._current_frames: int = 0
-        self._frames_to_remove: int = 0
+        # One-second window over the accumulated differences
+        self.window = FpsFrameWindow(fps * self.TIME_WINDOW)
 
     @abstractmethod
     def set_current_frame(self, srgb_frame: np.ndarray) -> None:
@@ -93,25 +92,8 @@ class Flash(ABC):
         self.avg_current_frame = _cv_mean(self.current_frame)
 
     def add_frame(self) -> None:
-        """
-        Update frame manager state (called once per frame).
-
-        This mimics FpsFrameManager::AddFrame in C++.
-        """
-        if self._current_frames >= self._max_frames:
-            self._frames_to_remove = 1
-        else:
-            self._frames_to_remove = 0
-            self._current_frames += 1
-
-    def _get_frames_to_remove(self) -> int:
-        """Get number of frames to remove from window."""
-        return self._frames_to_remove
-
-    def _reset_manager(self) -> None:
-        """Reset frame manager state (called when sign changes)."""
-        self._frames_to_remove = 0
-        self._current_frames = 1  # Assume we're always adding a frame when resetting
+        """Advance the one-second window (called once per frame)."""
+        self.window.add_frame()
 
     def frame_difference(self) -> Optional[np.ndarray]:
         """Calculate difference between current and last frame."""
@@ -196,7 +178,7 @@ class Flash(ABC):
 
         if self._same_sign(last_avg_diff_acc, avg_diff):
             # Remove excess frames from window (0 or 1 frame)
-            frames_to_remove = self._get_frames_to_remove()
+            frames_to_remove = self.window.frames_to_remove
             while frames_to_remove > 0 and len(self._avg_diff_in_second) > 0:
                 last_avg_diff_acc -= self._avg_diff_in_second[0]
                 self._avg_diff_in_second.popleft()  # O(1) with deque
@@ -206,7 +188,7 @@ class Flash(ABC):
             avg_diff += last_avg_diff_acc  # Accumulate value
         else:
             # Reset window when sign changes
-            self._reset_manager()
+            self.window.reset()
             self._avg_diff_in_second.clear()
             self._avg_diff_in_second.append(avg_diff)
 

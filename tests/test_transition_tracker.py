@@ -101,11 +101,11 @@ class TestTransitionTracker:
 
     def test_add_frame_updates_managers(self, tracker):
         """Test add_frame updates frame managers."""
-        assert tracker._fail_current_frames == 0
+        assert tracker.fail_window.current_frames == 0
 
         tracker.add_frame()
-        assert tracker._fail_current_frames == 1
-        assert tracker._fail_frames_to_remove == 0
+        assert tracker.fail_window.current_frames == 1
+        assert tracker.fail_window.frames_to_remove == 0
 
     def test_add_frame_window_full(self, tracker):
         """Test add_frame when window is full."""
@@ -113,11 +113,11 @@ class TestTransitionTracker:
         for _ in range(30):
             tracker.add_frame()
 
-        assert tracker._fail_current_frames == 30
+        assert tracker.fail_window.current_frames == 30
 
         # Next add should set frames_to_remove
         tracker.add_frame()
-        assert tracker._fail_frames_to_remove == 1
+        assert tracker.fail_window.frames_to_remove == 1
 
     def test_set_transitions_no_transition(self, tracker):
         """Test set_transitions with no transitions."""

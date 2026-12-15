@@ -6,57 +6,12 @@
 
 """Transition tracking for flash detection."""
 
-from collections import deque
-from dataclasses import dataclass, field
-from typing import Deque
+from dataclasses import dataclass
 
 from iris_pse_detection.configuration import TransitionTrackerParams
 from iris_pse_detection.frame_data import FrameData
+from iris_pse_detection.frame_window import Counter, FpsFrameWindow
 from iris_pse_detection.result import FlashResult, TotalFlashIncidents
-
-
-@dataclass
-class Counter:
-    """Counter for tracking transitions within a time window."""
-    count: Deque[int] = field(default_factory=lambda: deque([0]))
-    current: int = 0
-    passed: int = 0
-
-    def update_current(self, new_transition: bool) -> int:
-        """
-        Update current frame's transition count.
-
-        Args:
-            new_transition: True if a new transition occurred
-
-        Returns:
-            Current transition count
-        """
-        # Handle empty count (real-time big frame drop)
-        if not self.count:
-            self.count.append(1 if new_transition else 0)
-            self.current = 1 if new_transition else 0
-            return self.current
-
-        # Update transition count
-        if new_transition:
-            self.count.append(self.count[-1] + 1)
-        else:
-            self.count.append(self.count[-1])
-
-        self.current = self.count[-1] - self.passed
-        return self.current
-
-    def update_passed(self) -> None:
-        """Update passed count when frame exits the time window."""
-        if self.count:
-            self.passed = self.count[0]
-            self.count.popleft()  # O(1) with deque
-
-        # Handle empty count (real-time big frame drop)
-        if not self.count:
-            self.passed = 0
-            self.current = 0
 
 
 @dataclass
@@ -101,37 +56,16 @@ class TransitionTracker:
         self.luminance_incidents = TotalFlashIncidents()
         self.red_incidents = TotalFlashIncidents()
 
-        # Frame manager state (like FpsFrameManager in C++)
-        # For 1-second fail window
-        self._fail_max_frames = fps * self.FAIL_TIME_WINDOW
-        self._fail_current_frames = 0
-        self._fail_frames_to_remove = 0
-
-        # For 5-second extended window
-        self._extended_max_frames = fps * self.EXTENDED_FAIL_WINDOW
-        self._extended_current_frames = 0
-        self._extended_frames_to_remove = 0
+        # Frame windows, registered in the same order as the C++ constructor
+        self.fail_window = FpsFrameWindow(fps * self.FAIL_TIME_WINDOW)
+        self.extended_seconds_window = FpsFrameWindow(fps * self.EXTENDED_FAIL_SECONDS)
+        self.extended_window = FpsFrameWindow(fps * self.EXTENDED_FAIL_WINDOW)
 
     def add_frame(self) -> None:
-        """
-        Update frame manager state (called once per frame).
-
-        This mimics FpsFrameManager::AddFrame in C++ - each manager
-        tracks whether its window is full and returns 0 or 1 frames to remove.
-        """
-        # 1-second fail window manager
-        if self._fail_current_frames >= self._fail_max_frames:
-            self._fail_frames_to_remove = 1
-        else:
-            self._fail_frames_to_remove = 0
-            self._fail_current_frames += 1
-
-        # 5-second extended window manager
-        if self._extended_current_frames >= self._extended_max_frames:
-            self._extended_frames_to_remove = 1
-        else:
-            self._extended_frames_to_remove = 0
-            self._extended_current_frames += 1
+        """Advance all frame windows (called once per frame)."""
+        self.fail_window.add_frame()
+        self.extended_seconds_window.add_frame()
+        self.extended_window.add_frame()
 
     def set_transitions(
         self,
@@ -172,8 +106,7 @@ class TransitionTracker:
         Args:
             data: Frame data to update with results
         """
-        # C++ GetCurrentFrameNum always returns maxFrames
-        frames_in_four_seconds = self.fps * self.EXTENDED_FAIL_SECONDS
+        frames_in_four_seconds = self.extended_seconds_window.current_frame_num
 
         # Luminance evaluation
         if self.luminance_transition_count.current > self.params.max_transitions:
@@ -218,18 +151,14 @@ class TransitionTracker:
     def _update_counters(self, frame_pos: int) -> None:
         """Update counters when frames exit time windows."""
         # Remove frames that exited 1-second window (0 or 1 frame)
-        one_sec_to_remove = self._fail_frames_to_remove
-        while one_sec_to_remove > 0:
+        for _ in range(self.fail_window.frames_to_remove):
             self.luminance_transition_count.update_passed()
             self.red_transition_count.update_passed()
-            one_sec_to_remove -= 1
 
         # Remove frames that exited 5-second window (0 or 1 frame)
-        five_sec_to_remove = self._extended_frames_to_remove
-        while five_sec_to_remove > 0:
+        for _ in range(self.extended_window.frames_to_remove):
             self.luminance_extended_count.update_passed()
             self.red_extended_count.update_passed()
-            five_sec_to_remove -= 1
 
     @property
     def flash_fail(self) -> bool:

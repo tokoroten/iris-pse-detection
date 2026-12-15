@@ -77,21 +77,21 @@ class TestRelativeLuminance:
 
     def test_add_frame_manager(self, luminance_detector):
         """Test frame manager state updates."""
-        assert luminance_detector._current_frames == 0
+        assert luminance_detector.window.current_frames == 0
 
         luminance_detector.add_frame()
-        assert luminance_detector._current_frames == 1
-        assert luminance_detector._frames_to_remove == 0
+        assert luminance_detector.window.current_frames == 1
+        assert luminance_detector.window.frames_to_remove == 0
 
         # Fill up the window (30 fps * 1 second = 30 frames)
         for _ in range(29):
             luminance_detector.add_frame()
 
-        assert luminance_detector._current_frames == 30
+        assert luminance_detector.window.current_frames == 30
 
         # Next add should start removing
         luminance_detector.add_frame()
-        assert luminance_detector._frames_to_remove == 1
+        assert luminance_detector.window.frames_to_remove == 1
 
 
 class TestRedSaturation:

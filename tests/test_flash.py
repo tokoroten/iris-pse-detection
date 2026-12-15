@@ -6,8 +6,8 @@
 import numpy as np
 import pytest
 
-from iris_pse_detection.configuration import FlashParams
-from iris_pse_detection.flash import Flash, RedSaturation, RelativeLuminance
+from iris_pse_detection.configuration import Configuration, FlashParams
+from iris_pse_detection.flash import Flash, RedSaturation, RelativeLuminance, f32
 
 
 class TestRelativeLuminance:
@@ -196,3 +196,16 @@ class TestFlashBase:
         """Test roundoff static method."""
         assert Flash.roundoff(0.123456789) == 0.123457
         assert Flash.roundoff(0.123456789, 2) == 0.12
+
+
+def test_transition_threshold_is_compared_in_float32():
+    # C++ subtracts the frame means in float: 0.1001518 - 0.0001518 gives
+    # 0.10000000149 (a transition at the 0.1 threshold), while double
+    # arithmetic gives 0.0999999989 (no transition)
+    lum = RelativeLuminance(30, (2, 2), Configuration().get_luminance_params())
+    lum.avg_last_frame = f32(0.00015176349552348256)
+    lum.avg_current_frame = f32(0.10015176236629486)
+    diff = lum.check_safe_area(np.ones((2, 2), dtype=np.float32))
+    assert diff == f32(0.10000000149011612)
+    lum.add_frame()
+    assert lum.check_transition(diff, 0.0).check_result

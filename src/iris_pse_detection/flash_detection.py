@@ -11,15 +11,10 @@ import numpy as np
 
 from iris_pse_detection.configuration import Configuration
 from iris_pse_detection.flash import RedSaturation, RelativeLuminance
+from iris_pse_detection.flash import f32 as _f32
 from iris_pse_detection.frame_data import FrameData, proportion_to_percentage
 from iris_pse_detection.frame_rgb_converter import FrameRgbConverter
 from iris_pse_detection.transition_tracker import TransitionTracker
-
-
-def _f32(value: float) -> float:
-    """Value as C++ stores it in a ``float`` field (no rounding: C++
-    ``Flash::roundoff`` exists but is never called)."""
-    return float(np.float32(value))
 
 
 class FlashDetection:

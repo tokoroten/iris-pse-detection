@@ -115,18 +115,15 @@ class VideoAnalyser:
             self._init(source_video, output_json)
             self._set_optimal_cv_threads(self.video_info.frame_size)
 
-            # Like C++ 6b901de, the position counter is incremented once for
-            # the first read before any frame is analysed: the first frame is
-            # analysed as position start + 1 (CSV "Frame" start + 2) and the
-            # loop stops one frame before the end of the video.
+            # The first frame is analysed as position start (CSV "Frame"
+            # start + 1) and the loop runs to the end of the range. Upstream
+            # 6b901de starts one position late and drops the last frame
+            # (tools/cpp_reference/UPSTREAM_ISSUES.md U-02).
             num_frames = self.video_info.start_frame
             ret, frame = video.read()
-            num_frames += 1
-            if not ret:
+            if not ret or frame is None:
                 raise RuntimeError("Could not read first frame")
             end = self.video_info.end_frame
-            if num_frames == end:
-                raise RuntimeError("Current frame equals end frame, video unsupported or corrupted")
             assert self._flash_detection is not None
             self._flash_detection.start_frame = num_frames
 

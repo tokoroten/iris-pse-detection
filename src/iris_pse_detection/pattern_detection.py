@@ -492,10 +492,9 @@ class PatternDetection:
         self, luminance_frame: np.ndarray, bgr_frame: np.ndarray | None = None
     ) -> Pattern:
         """Analyse one frame (``detectPattern``)."""
-        # C++ calls cv::resize(src, dst, size, cv::INTER_AREA): the flag lands in
-        # fx, which is ignored when a size is given, so the interpolation is
-        # the default INTER_LINEAR.
-        luminance = cv2.resize(luminance_frame, self.scale_size, interpolation=cv2.INTER_LINEAR)
+        # INTER_AREA, as upstream intends. Upstream 6b901de passes the flag in
+        # fx by mistake and gets INTER_LINEAR (tools/cpp_reference/UPSTREAM_ISSUES.md U-01).
+        luminance = cv2.resize(luminance_frame, self.scale_size, interpolation=cv2.INTER_AREA)
         area, mask = self._has_pattern(luminance)
         if not area > F32(self.params.relevant_area) or mask is None:
             return Pattern()
@@ -522,8 +521,8 @@ class PatternDetection:
         Only for colourful frames, and only adopted when the count clears a
         higher bar than ``min_stripes``.
         """
-        # INTER_LINEAR for the same reason as in detect_pattern
-        scaled_bgr = cv2.resize(bgr_frame, self.scale_size, interpolation=cv2.INTER_LINEAR)
+        # INTER_AREA for the same reason as in detect_pattern
+        scaled_bgr = cv2.resize(bgr_frame, self.scale_size, interpolation=cv2.INTER_AREA)
         hsv = cv2.cvtColor(scaled_bgr, cv2.COLOR_BGR2HSV)
         hsv_channels = cv2.split(hsv)
         sat_mean, sat_std = cv2.meanStdDev(hsv_channels[1])

@@ -4,7 +4,13 @@ Python 移植と C++ の一致性を確認する過程で見つけた、上流 [
 対象は 6b901de（2026-12 リリース）で、行番号もこのコミットのものです。
 
 本パッケージは一致性を優先しており、ここに挙げた挙動も原則としてそのまま再現しています（「移植」欄）。
+ただし U-01 と U-02 は移植側で修正済みで、上流に PR を出しています。
 上流に PR を出すかどうかは「PR」欄で判断します。
+
+一致性確認の参照ビルドは、6b901de に U-01 と U-02 の修正を加えた
+[tokoroten/IRIS `iris-py-reference`](https://github.com/tokoroten/IRIS/tree/iris-py-reference)（9e16cc1）です。
+この参照ビルドと、`make_test_videos.py` の合成動画 16 本、上流テスト動画 15 本、issue #1 の動画 5 本で、`compare.py --strict` を実行しました。
+framedata.csv と pattern_metrics.csv はバイト単位で一致しています。
 
 上流の状況：
 
@@ -23,8 +29,13 @@ Python 移植と C++ の一致性を確認する過程で見つけた、上流 [
   - コメント（"Best interpolation to avoid aliasing"）からは INTER_AREA を意図しているとわかる。
   - 縞模様は縮小でエイリアシングを起こしやすく、判定が変わる。
   - 例: 640×360 で幅 12 px の縞 16 本の場合、LINEAR では面積 30.35%・16 成分で有害、AREA では 17.66%・10 成分で有害でない。
-- **移植:** LINEAR で再現（`pattern_detection.py` の `detect_pattern` と `_color_fallback`）。
-- **PR:** 候補（優先度 高）。修正は `cv::resize(src, dst, scaleSize, 0, 0, cv::INTER_AREA)` の 1 行ずつ。ただし判定結果が変わるため、上流のテスト動画での影響を添えて出す。
+- **影響:**
+  - 上流テスト動画 15 本で変わるのは、Hypno Spiral Small.mp4 のパターン失敗フレーム数だけ（482 → 499）。
+  - ほかの動画は幅 480 px 以下で、縮小されない。
+  - 全体判定はどの動画でも変わらない。
+  - 上記の 640×360 の例のように、LINEAR のほうが実際の面積（30%）に近い入力もある。そのため PR には「明示的に INTER_LINEAR にする」という代案も書いた。
+- **移植:** 修正済み。INTER_AREA を使う（`pattern_detection.py` の `detect_pattern` と `_color_fallback`）。
+- **PR:** [electronicarts/IRIS#16](https://github.com/electronicarts/IRIS/pull/16)。上流 gtest の結果は修正前と同じ（88 passed / 29 skipped）。
 
 ### U-02 解析ループの番号ずれ（最初のフレームが位置 1、最後のフレームが解析されない）
 
@@ -34,9 +45,15 @@ Python 移植と C++ の一致性を確認する過程で見つけた、上流 [
   - そのため、最初のフレームは位置 1（CSV の Frame=2、タイムスタンプ 1/fps）として解析される。
   - ループ条件 `numFrames < endFrame` により、最後のフレームが解析されない（N フレームの動画で N−1 フレーム）。
   - 1.1.x の C++（`numFrames = 0` から開始）にはなかった、6b901de で入った退行。
-- **移植:** 再現（`video_analyser.py` `analyse_video`）。
 - **確認:** Docker で C++ をビルドして確認済み。109 フレームの動画で CSV は Frame=2〜109 の 108 行。
-- **PR:** 候補（優先度 高）。修正は `numFrames` の初期化と増分の位置。
+- **影響:**
+  - 全動画で 1 フレーム目と最終フレームが解析されるようになる。
+  - パターン検出は間引きの位相がずれるため、失敗フレーム数が変わる。例: AreaTest 6 → 7、Hypno Spiral 482 → 474。
+  - 全体判定はどの動画でも変わらない。
+- **移植:** 修正済み。最初のフレームを位置 `start`（Frame=start+1、時刻 0）として、範囲の最後まで解析する（`video_analyser.py` `analyse_video`）。
+- **PR:** [electronicarts/IRIS#17](https://github.com/electronicarts/IRIS/pull/17)。
+  - 空フレームを読み飛ばすループに `endFrame` の上限を付けたので、U-06 の無限ループも解消する。
+  - 上流 gtest の結果は修正前と同じ（88 passed / 29 skipped）。
 
 ### U-03 `shiftPeakCoords` のインデックスから座標への変換がずれている
 
@@ -76,7 +93,7 @@ Python 移植と C++ の一致性を確認する過程で見つけた、上流 [
 - **場所:** `src/VideoAnalyser.cpp:176-180`
 - **内容:** `while (frame.empty()) { video.read(frame); numFrames++; }` に終了条件がない。開けるが 1 フレームも読めない動画で止まらない。
 - **移植:** 最初の読み込みに失敗したら例外を出す。
-- **PR:** 候補（小さい修正）。
+- **PR:** U-02 の [#17](https://github.com/electronicarts/IRIS/pull/17) で、ループに `endFrame` の上限を付けて解消。
 
 ### U-07 `fillGaps` で全輪郭の面積が 0 だと添字 −1 を参照する
 

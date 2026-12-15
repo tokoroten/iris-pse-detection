@@ -106,6 +106,11 @@ class VideoAnalyser:
                 "every time window depends on it"
             )
 
+        # The C++ build's OpenCV (vcpkg) has no Intel IPP, and the IPP code
+        # paths in OpenCV-Python round differently enough to change pattern
+        # results, so IPP is switched off for the analysis and restored after.
+        use_ipp = cv2.ipp.useIPP()
+        cv2.ipp.setUseIPP(False)
         try:
             self._init(source_video, output_json)
             self._set_optimal_cv_threads(self.video_info.frame_size)
@@ -138,7 +143,8 @@ class VideoAnalyser:
             csv_path = Path(self._frame_data_path)
             csv_path.parent.mkdir(parents=True, exist_ok=True)
 
-            with open(csv_path, "w") as csv_file:
+            # LF line endings on every platform, like the C++ data logger
+            with open(csv_path, "w", newline="\n") as csv_file:
                 csv_file.write(FrameData.csv_columns() + "\n")
 
                 while ret and frame is not None and (end < 0 or num_frames < end):
@@ -206,6 +212,7 @@ class VideoAnalyser:
         finally:
             self._deinit()
             video.release()
+            cv2.ipp.setUseIPP(use_ipp)
 
     def _init(self, video_path: str, output_json: bool) -> None:
         """Initialize detection components."""
@@ -215,8 +222,9 @@ class VideoAnalyser:
             prop = self.config.frame_resize_proportion
             print(f"Resizing frames at: {prop * 100}%")
             frame_size = (
-                int(frame_size[0] * prop),
-                int(frame_size[1] * prop),
+                # float multiplication as in C++
+                int(np.float32(frame_size[0]) * np.float32(prop)),
+                int(np.float32(frame_size[1]) * np.float32(prop)),
             )
             self.video_info.frame_size = frame_size
 
@@ -353,7 +361,8 @@ class VideoAnalyser:
         """
         if not math.isfinite(raw_fps) or raw_fps <= 0:
             return 0
-        return int(math.floor(raw_fps + 0.5))
+        # C++ divides in float: round to float32 first (29.499999 -> 29.5 -> 30)
+        return int(math.floor(float(np.float32(raw_fps)) + 0.5))
 
     def _set_optimal_cv_threads(self, frame_size: tuple) -> None:
         """Set optimal OpenCV thread count based on resolution."""

@@ -106,6 +106,28 @@ class TestPatternDetector:
         assert pattern.area > 25
         assert pattern.luminance_difference == pytest.approx(1.0)
 
+    def test_downscale_uses_linear_like_cpp(self):
+        # C++ passes INTER_AREA into resize's fx argument, so frames wider than
+        # 480 px are downscaled with INTER_LINEAR. With INTER_AREA this frame
+        # gave 17.66 % and 10 components (not harmful) instead.
+        frame = np.zeros((360, 640, 3), dtype=np.uint8)
+        for k in range(0, 16, 2):
+            frame[:, k * 12:(k + 1) * 12] = 255
+        pattern = self._detect(frame)
+        assert pattern.area == pytest.approx(30.3465, abs=1e-3)
+        assert pattern.n_components == 16
+
+    def test_colour_fallback_separates_white_and_yellow(self):
+        # Luminance alone finds 3 components; the colour channels find 12,
+        # which clears ceil(1.5 * MinStripes)
+        frame = np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8)
+        for k in range(16):
+            frame[:, k * 8:(k + 1) * 8] = (0, 255, 255) if k % 2 else (255, 255, 255)
+        pattern = self._detect(frame)
+        assert pattern.n_components == 12
+        assert pattern.area == pytest.approx(31.5486, abs=1e-3)
+        assert pattern.luminance_difference == pytest.approx(1.0)
+
     def test_blank_frame_has_no_pattern(self):
         pattern = self._detect(np.full((HEIGHT, WIDTH, 3), 128, dtype=np.uint8))
         assert pattern.area == 0

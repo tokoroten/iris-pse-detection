@@ -381,7 +381,7 @@ class PatternDetection:
 
         height, width = frame_size
         if width > params.minimum_scalable_width:
-            scale_percent = int(params.scale_factor)
+            scale_percent = int(F32(params.scale_factor))  # float param, then int
             self.scale_size = (width * scale_percent // 100, height * scale_percent // 100)
         else:
             self.scale_size = (width, height)  # cv::Size order: (width, height)
@@ -411,11 +411,15 @@ class PatternDetection:
     def enable_metrics_dump(self, path: str) -> None:
         """Write one CSV line of detection metrics per frame to ``path``."""
         self.close_metrics_dump()
-        self._metrics_file = open(path, "w", newline="")
-        self._metrics_file.write(
-            "frame,area,areaThreshold,nComponents,minStripes,"
-            "lumDiff,lumDiffThreshold,harmful,patternFrameResult\n"
-        )
+        try:
+            self._metrics_file = open(path, "w", newline="")
+            self._metrics_file.write(
+                "frame,area,areaThreshold,nComponents,minStripes,"
+                "lumDiff,lumDiffThreshold,harmful,patternFrameResult\n"
+            )
+        except OSError:
+            # Like C++: metrics stay disabled and the analysis goes on
+            self.close_metrics_dump()
 
     def close_metrics_dump(self) -> None:
         if self._metrics_file is not None:
@@ -486,7 +490,10 @@ class PatternDetection:
         self, luminance_frame: np.ndarray, bgr_frame: np.ndarray | None = None
     ) -> Pattern:
         """Analyse one frame (``detectPattern``)."""
-        luminance = cv2.resize(luminance_frame, self.scale_size, interpolation=cv2.INTER_AREA)
+        # C++ calls cv::resize(src, dst, size, cv::INTER_AREA): the flag lands in
+        # fx, which is ignored when a size is given, so the interpolation is
+        # the default INTER_LINEAR.
+        luminance = cv2.resize(luminance_frame, self.scale_size, interpolation=cv2.INTER_LINEAR)
         area, mask = self._has_pattern(luminance)
         if not area > F32(self.params.relevant_area) or mask is None:
             return Pattern()
@@ -513,7 +520,8 @@ class PatternDetection:
         Only for colourful frames, and only adopted when the count clears a
         higher bar than ``min_stripes``.
         """
-        scaled_bgr = cv2.resize(bgr_frame, self.scale_size, interpolation=cv2.INTER_AREA)
+        # INTER_LINEAR for the same reason as in detect_pattern
+        scaled_bgr = cv2.resize(bgr_frame, self.scale_size, interpolation=cv2.INTER_LINEAR)
         hsv = cv2.cvtColor(scaled_bgr, cv2.COLOR_BGR2HSV)
         hsv_channels = cv2.split(hsv)
         sat_mean, sat_std = cv2.meanStdDev(hsv_channels[1])

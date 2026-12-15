@@ -10,10 +10,16 @@
 import numpy as np
 
 from iris_pse_detection.configuration import Configuration
-from iris_pse_detection.flash import Flash, RedSaturation, RelativeLuminance
+from iris_pse_detection.flash import RedSaturation, RelativeLuminance
 from iris_pse_detection.frame_data import FrameData, proportion_to_percentage
 from iris_pse_detection.frame_rgb_converter import FrameRgbConverter
 from iris_pse_detection.transition_tracker import TransitionTracker
+
+
+def _f32(value: float) -> float:
+    """Value as C++ stores it in a ``float`` field (no rounding: C++
+    ``Flash::roundoff`` exists but is never called)."""
+    return float(np.float32(value))
 
 
 class FlashDetection:
@@ -111,7 +117,7 @@ class FlashDetection:
         lum_diff = self.luminance.frame_difference()
         if lum_diff is not None:
             avg_lum_diff = self.luminance.check_safe_area(lum_diff)
-            data.average_luminance_diff = Flash.roundoff(avg_lum_diff)
+            data.average_luminance_diff = _f32(avg_lum_diff)
             data.luminance_flash_area = proportion_to_percentage(self.luminance.flash_area)
 
             lum_result = self.luminance.check_transition(
@@ -123,14 +129,14 @@ class FlashDetection:
         else:
             lum_transition = False
 
-        data.luminance_average = Flash.roundoff(self.luminance.avg_current_frame)
-        data.average_luminance_diff_acc = Flash.roundoff(self._last_lum_avg_diff_acc)
+        data.luminance_average = _f32(self.luminance.avg_current_frame)
+        data.average_luminance_diff_acc = _f32(self._last_lum_avg_diff_acc)
 
         # Analyze red saturation
         red_diff = self.red_saturation.frame_difference()
         if red_diff is not None:
             avg_red_diff = self.red_saturation.check_safe_area(red_diff)
-            data.average_red_diff = Flash.roundoff(avg_red_diff)
+            data.average_red_diff = _f32(avg_red_diff)
             data.red_flash_area = proportion_to_percentage(self.red_saturation.flash_area)
 
             red_result = self.red_saturation.check_transition(
@@ -142,8 +148,8 @@ class FlashDetection:
         else:
             red_transition = False
 
-        data.red_average = Flash.roundoff(self.red_saturation.avg_current_frame)
-        data.average_red_diff_acc = Flash.roundoff(self._last_red_avg_diff_acc)
+        data.red_average = _f32(self.red_saturation.avg_current_frame)
+        data.average_red_diff_acc = _f32(self._last_red_avg_diff_acc)
 
         # Only update the transition tracker after the first analysed frame,
         # which has no previous frame to compare against (C++ m_startFrame)

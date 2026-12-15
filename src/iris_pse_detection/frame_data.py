@@ -14,11 +14,20 @@ from iris_pse_detection.result import FlashResult, PatternResult
 
 
 def ms_to_timespan(ms: int) -> str:
-    """Convert milliseconds to HH:MM:SS.ffffff format."""
-    seconds = (ms / 1000.0) % 60
-    minutes = int((ms / (1000 * 60)) % 60)
-    hours = int((ms / (1000 * 60 * 60)) % 24)
+    """Convert milliseconds to HH:MM:SS.ffffff like C++ ``msToTimeSpan``.
+
+    C++ computes the seconds with ``fmodf`` in float, so e.g. 16033 ms gives
+    "00:00:16.033001", not "00:00:16.033000".
+    """
+    seconds = float(np.fmod(np.float32(ms / 1000.0), np.float32(60)))
+    minutes = (ms // (1000 * 60)) % 60
+    hours = (ms // (1000 * 60 * 60)) % 24
     return f"{hours:02d}:{minutes:02d}:{seconds:09.6f}"
+
+
+def _to_string(value: float) -> str:
+    """``std::to_string(float)``: the float value with 6 decimals."""
+    return f"{float(np.float32(value)):f}"
 
 
 def proportion_to_percentage(proportion: float | np.floating) -> str:
@@ -85,14 +94,14 @@ class FrameData:
         return ",".join([
             str(self.frame),
             self.time_stamp_ms,
-            str(self.luminance_average),
+            _to_string(self.luminance_average),
             self.luminance_flash_area,
-            str(self.average_luminance_diff),
-            str(self.average_luminance_diff_acc),
-            str(self.red_average),
+            _to_string(self.average_luminance_diff),
+            _to_string(self.average_luminance_diff_acc),
+            _to_string(self.red_average),
             self.red_flash_area,
-            str(self.average_red_diff),
-            str(self.average_red_diff_acc),
+            _to_string(self.average_red_diff),
+            _to_string(self.average_red_diff_acc),
             str(self.luminance_transitions),
             str(self.red_transitions),
             str(self.luminance_extended_fail_count),
@@ -101,7 +110,7 @@ class FrameData:
             str(int(self.red_frame_result)),
             self.pattern_area,
             str(self.pattern_detected_lines),
-            f"{float(np.float32(self.pattern_lum_diff)):f}",  # std::to_string(float)
+            _to_string(self.pattern_lum_diff),
             str(int(self.pattern_frame_result)),
         ])
 

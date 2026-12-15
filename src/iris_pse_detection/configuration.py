@@ -259,7 +259,7 @@ class Configuration:
         # Pattern detection settings
         if "PatternDetection" in data:
             pd = data["PatternDetection"]
-            config.pattern_min_stripes = pd.get("MinStripes", config.pattern_min_stripes)
+            config.pattern_min_stripes = int(pd.get("MinStripes", config.pattern_min_stripes))
             config.pattern_time_threshold = pd.get(
                 "TimeThreshold", config.pattern_time_threshold
             )
@@ -273,9 +273,9 @@ class Configuration:
                 "MinimumRelevantArea", config.pattern_relevant_area
             )
             config.pattern_scale_factor = pd.get("FrameScaleFactor", config.pattern_scale_factor)
-            config.pattern_minimum_scalable_width = pd.get(
+            config.pattern_minimum_scalable_width = int(pd.get(
                 "MinimumScalableResolutionWidth", config.pattern_minimum_scalable_width
-            )
+            ))
             config.pattern_luminance_difference = pd.get(
                 "LuminanceDifference", config.pattern_luminance_difference
             )

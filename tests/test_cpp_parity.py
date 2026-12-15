@@ -6,35 +6,11 @@
 import json
 import math
 
-import numpy as np
-
-from iris_pse_detection import pattern_detection
 from iris_pse_detection.configuration import Configuration, _strip_json_comments
 from iris_pse_detection.flash_detection import FlashDetection
 from iris_pse_detection.frame_data import proportion_to_percentage
-from iris_pse_detection.pattern_detection import PatternDetection
 from iris_pse_detection.result import AnalysisResult
 from iris_pse_detection.video_analyser import VideoAnalyser
-
-
-class TestSimilarContours:
-    """M-04: like C++, contour 0 is compared against but never seeds a group."""
-
-    def test_contour_zero_does_not_seed_a_group(self, monkeypatch):
-        # Contour 0 is similar to every other contour; the others are not
-        # similar to each other. Seeding from 0 would give a group of 6.
-        contours = [np.array([[[i, i]]], dtype=np.int32) for i in range(6)]
-
-        def fake_match_shapes(a, b, method, parameter):
-            ids = {int(a[0, 0, 0]), int(b[0, 0, 0])}
-            return 0.0 if 0 in ids else 1.0
-
-        monkeypatch.setattr(pattern_detection.cv2, "matchShapes", fake_match_shapes)
-        detection = PatternDetection(30, (180, 320), Configuration().get_pattern_detection_params())
-
-        _, n_components = detection._get_similar_contours(contours)
-
-        assert n_components == 2  # seed i (i >= 1) plus contour 0
 
 
 class TestResultWarning:

@@ -139,10 +139,14 @@ class TransitionTrackerParams:
 @dataclass
 class PatternDetectionParams:
     """Parameters for pattern detection."""
-    min_stripes: int = 6
+    min_stripes: int = 8
     dark_luminance_threshold: float = 0.8
     time_threshold: float = 0.5
     area_proportion: float = 0.25
+    relevant_area: float = 15.0  # % of the frame below which analysis stops
+    scale_factor: float = 70.0  # % to downscale frames wider than minimum_scalable_width
+    minimum_scalable_width: int = 480
+    luminance_difference: float = 0.8  # minimum light/dark contrast of a pattern
 
 
 @dataclass
@@ -169,10 +173,14 @@ class Configuration:
 
     # Pattern detection parameters
     pattern_detection_enabled: bool = False
-    pattern_min_stripes: int = 6
+    pattern_min_stripes: int = 8
     pattern_time_threshold: float = 0.5
     pattern_area_proportion: float = 0.25
     pattern_dark_luminance_threshold: float = 0.8
+    pattern_relevant_area: float = 15.0
+    pattern_scale_factor: float = 70.0
+    pattern_minimum_scalable_width: int = 480
+    pattern_luminance_difference: float = 0.8
 
     # Video analyser settings
     frame_resize_enabled: bool = False
@@ -261,6 +269,16 @@ class Configuration:
             config.pattern_dark_luminance_threshold = pd.get(
                 "RelativeDarkLuminanceThreshold", config.pattern_dark_luminance_threshold
             )
+            config.pattern_relevant_area = pd.get(
+                "MinimumRelevantArea", config.pattern_relevant_area
+            )
+            config.pattern_scale_factor = pd.get("FrameScaleFactor", config.pattern_scale_factor)
+            config.pattern_minimum_scalable_width = pd.get(
+                "MinimumScalableResolutionWidth", config.pattern_minimum_scalable_width
+            )
+            config.pattern_luminance_difference = pd.get(
+                "LuminanceDifference", config.pattern_luminance_difference
+            )
 
         # Video analyser settings
         if "VideoAnalyser" in data:
@@ -313,4 +331,8 @@ class Configuration:
             dark_luminance_threshold=self.pattern_dark_luminance_threshold,
             time_threshold=self.pattern_time_threshold,
             area_proportion=self.pattern_area_proportion,
+            relevant_area=self.pattern_relevant_area,
+            scale_factor=self.pattern_scale_factor,
+            minimum_scalable_width=self.pattern_minimum_scalable_width,
+            luminance_difference=self.pattern_luminance_difference,
         )

@@ -21,7 +21,7 @@ def ms_to_timespan(ms: int) -> str:
     return f"{hours:02d}:{minutes:02d}:{seconds:09.6f}"
 
 
-def proportion_to_percentage(proportion: float) -> str:
+def proportion_to_percentage(proportion: float | np.floating) -> str:
     """Convert proportion (0-1) to a percentage string like C++ IRIS.
 
     C++ ``FrameData::proportionToPercentage`` multiplies in ``float``, formats
@@ -67,6 +67,7 @@ class FrameData:
     # Pattern data
     pattern_area: str = "0.00%"
     pattern_detected_lines: int = 0
+    pattern_lum_diff: float = 0.0  # light minus dark luminance of a harmful pattern
     pattern_frame_result: PatternResult = PatternResult.Pass
     pattern_risk: float = 0.0
 
@@ -100,6 +101,7 @@ class FrameData:
             str(int(self.red_frame_result)),
             self.pattern_area,
             str(self.pattern_detected_lines),
+            f"{float(np.float32(self.pattern_lum_diff)):f}",  # std::to_string(float)
             str(int(self.pattern_frame_result)),
         ])
 
@@ -125,6 +127,7 @@ class FrameData:
             "RedFrameResult",
             "PatternArea",
             "PatternDetectedLines",
+            "PatternLumDiff",
             "PatternFrameResult",
         ]
         return ",".join(columns)

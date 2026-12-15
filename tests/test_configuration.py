@@ -86,7 +86,9 @@ class TestConfiguration:
         params = config.get_pattern_detection_params()
 
         assert isinstance(params, PatternDetectionParams)
-        assert params.min_stripes == 6
+        assert params.min_stripes == 8
+        assert params.relevant_area == 15.0
+        assert params.luminance_difference == 0.8
 
 
 class TestDefaultSrgbValues:

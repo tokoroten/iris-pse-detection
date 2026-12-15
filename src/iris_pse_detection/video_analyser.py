@@ -231,6 +231,8 @@ class VideoAnalyser:
 
     def _deinit(self) -> None:
         """Clean up detection components."""
+        if self._pattern_detection is not None:
+            self._pattern_detection.close_metrics_dump()
         self._flash_detection = None
         self._pattern_detection = None
 
@@ -259,7 +261,9 @@ class VideoAnalyser:
             # Get luminance frame from flash detection
             luminance = self._flash_detection.luminance.current_frame
             if luminance is not None:
-                self._pattern_detection.check_frame(luminance, frame_index, data)
+                self._pattern_detection.check_frame(
+                    luminance, frame_index, data, bgr_frame=frame
+                )
 
     def _video_is_open(self, source_video: str, video: cv2.VideoCapture) -> bool:
         """Check if video is open and get metadata."""

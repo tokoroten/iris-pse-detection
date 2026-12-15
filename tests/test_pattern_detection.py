@@ -10,7 +10,7 @@ from iris_pse_detection.configuration import Configuration
 from iris_pse_detection.flash import RelativeLuminance
 from iris_pse_detection.frame_data import FrameData
 from iris_pse_detection.frame_rgb_converter import FrameRgbConverter
-from iris_pse_detection.pattern_detection import PatternDetection
+from iris_pse_detection.pattern_detection import PatternDetection, _to_u8, find_peaks
 from iris_pse_detection.result import PatternResult
 
 WIDTH, HEIGHT, FPS = 320, 180, 30
@@ -43,36 +43,92 @@ def _run(frames, harmful_override=None):
 
 
 class TestPatternWindow:
-    """Window semantics must match C++ FpsFrameManager (issue #1)."""
+    """Window semantics follow C++ FpsFrameManager (issue #1) and 6b901de.
 
-    def test_sustained_pattern_fails_from_half_second_to_end(self):
-        frames = [_grating_frame()] * 90
-        detection, fails = _run(frames)
+    Upstream analyses every ``stride``-th frame only and fails while at least
+    two harmful frames are in the window.
+    """
 
+    def _stride(self) -> int:
         threshold = int(FPS * Configuration().pattern_time_threshold)
-        assert fails == list(range(threshold, 91))
-        assert detection.pattern_fail_frames == 91 - threshold
+        return max(1, (threshold + 4) // 5)
+
+    def test_sustained_pattern_fails_from_second_analysed_frame(self):
+        detection, fails = _run([_grating_frame()] * 90)
+
+        first_fail = self._stride() + 1  # 1-based frame of the 2nd analysed frame
+        assert fails == list(range(first_fail, 91))
+        assert detection.pattern_fail_frames == 91 - first_fail
         assert detection.is_fail
 
-    def test_short_pattern_does_not_fail(self):
-        # Fewer harmful frames than the window length must not fail
-        threshold = int(FPS * Configuration().pattern_time_threshold)
+    def test_single_harmful_frame_does_not_fail(self):
         blank = np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8)
-        frames = [_grating_frame()] * (threshold - 1) + [blank] * 30
-        detection, fails = _run(frames)
+        # Only frame index 0 of these is analysed
+        detection, fails = _run([_grating_frame()] * self._stride() + [blank] * 30)
 
         assert fails == []
         assert not detection.is_fail
+
+    def test_two_harmful_frames_fail_for_one_window(self):
+        threshold = int(FPS * Configuration().pattern_time_threshold)
+        blank = np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8)
+        stride = self._stride()
+        _, fails = _run([_grating_frame()] * (stride + 1) + [blank] * 30)
+
+        assert fails[0] == stride + 1
+        # The first harmful frame leaves the window (one frame of C++ Counter lag)
+        assert fails[-1] == threshold + 2
 
     def test_window_removes_one_frame_per_frame(self):
         threshold = int(FPS * Configuration().pattern_time_threshold)
         detection, _ = _run([_grating_frame()] * (threshold * 3))
         # Counter keeps exactly one window of entries (plus the seed entry)
         assert len(detection.pattern_frame_count.count) == threshold + 1
-        # C++ Counter parity: the seed entry and the one-frame lag of
-        # ``passed`` make a sustained pattern settle at threshold + 2
-        # (it must stay bounded, not drift to 0 as in 1.1.2).
-        assert detection.pattern_frame_count.current == threshold + 2
+
+
+class TestPatternDetector:
+    """Single-frame detection on synthetic gratings."""
+
+    def _detect(self, frame):
+        config = Configuration()
+        converter = FrameRgbConverter(config.srgb_values)
+        height, width = frame.shape[:2]
+        luminance = RelativeLuminance(FPS, (height, width), config.get_luminance_params())
+        luminance.set_current_frame(converter.convert(frame))
+        detection = PatternDetection(
+            FPS, (height, width), config.get_pattern_detection_params()
+        )
+        return detection.detect_pattern(luminance.current_frame, frame)
+
+    def test_grating_is_detected(self):
+        pattern = self._detect(_grating_frame())
+        assert pattern.n_components >= 8
+        assert pattern.area > 25
+        assert pattern.luminance_difference == pytest.approx(1.0)
+
+    def test_blank_frame_has_no_pattern(self):
+        pattern = self._detect(np.full((HEIGHT, WIDTH, 3), 128, dtype=np.uint8))
+        assert pattern.area == 0
+        assert pattern.n_components == 0
+
+
+class TestFindPeaks:
+    """findPeaks keeps the C++ quirks: leading 0 and the last peak dropped."""
+
+    def test_quirks(self):
+        # Peaks at 1, 3, 5, 7 (9 is too close to the end to get a right minimum);
+        # C++ returns them with a leading 0 and without the last one
+        signal = np.tile(np.array([0, 10], dtype=np.float32), 6)
+        assert find_peaks(signal, 1.0, 1.0, 1.0) == [0, 1, 3, 5]
+
+    def test_spike_on_flat_signal_has_no_prominence(self):
+        # rightMin starts at the peak and only falls on a rising run after it
+        signal = np.zeros(40, dtype=np.float32)
+        signal[5] = 10
+        assert find_peaks(signal, 1.0, 1.0, 1.0) == []
+
+    def test_no_peaks(self):
+        assert find_peaks(np.zeros(40, dtype=np.float32), 1.0, 1.0, 1.0) == []
 
 
 class TestVideoFps:
@@ -95,29 +151,17 @@ class TestVideoFps:
         assert VideoAnalyser._get_video_fps(raw) == expected
 
 
-class TestToUint8:
+class TestToU8:
     """8-bit conversion must match OpenCV convertTo(CV_8U) (Codex review M-03)."""
-
-    def test_matches_opencv_saturate_cast(self):
-        from iris_pse_detection.pattern_detection import _to_uint8
-
-        src = np.array(
-            [[-3.0, 0.4, 0.5, 1.5, 10.2, 10.8, 50.9, 254.8, 255.4, 300.0]],
-            dtype=np.float32,
-        )
-        expected = np.array([[0, 0, 0, 2, 10, 11, 51, 255, 255, 255]], dtype=np.uint8)
-        np.testing.assert_array_equal(_to_uint8(src), expected)
 
     def test_matches_opencv_reference_on_random_data(self):
         # cv2.add with dtype=CV_8U writes through saturate_cast<uchar>,
         # the same conversion as Mat::convertTo(CV_8U) in the C++ code.
         import cv2
 
-        from iris_pse_detection.pattern_detection import _to_uint8
-
         rng = np.random.default_rng(0)
         src = rng.uniform(-20, 280, size=(64, 64)).astype(np.float32)
         # Include exact .5 ties to check round-half-to-even
         src[0, :8] = [0.5, 1.5, 2.5, 3.5, 100.5, 101.5, 253.5, 254.5]
         reference = cv2.add(src, np.zeros_like(src), dtype=cv2.CV_8U)
-        np.testing.assert_array_equal(_to_uint8(src), reference)
+        np.testing.assert_array_equal(_to_u8(src), reference)

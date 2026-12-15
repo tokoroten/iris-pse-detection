@@ -191,7 +191,9 @@ class FourierTransform:
         rows, cols = mat.shape[:2]
         m = cv2.getOptimalDFTSize(rows)
         n = cv2.getOptimalDFTSize(cols)
-        padded = cv2.copyMakeBorder(mat, 0, m - rows, 0, n - cols, cv2.BORDER_CONSTANT, value=0)
+        padded = cv2.copyMakeBorder(
+            mat, 0, m - rows, 0, n - cols, cv2.BORDER_CONSTANT, value=(0.0,)
+        )
         return cv2.dft(padded, flags=cv2.DFT_COMPLEX_OUTPUT)
 
     @staticmethod
@@ -295,7 +297,7 @@ class FourierTransform:
         if parts[12] > 0 and max_diff < NOISE_DIFF_PERCENTAGE_THRESHOLD:
             for i, area in enumerate(areas):
                 if area <= minimum_area:
-                    cv2.drawContours(mask, contours, i, 0, cv2.FILLED)
+                    cv2.drawContours(mask, contours, i, (0.0,), cv2.FILLED)
         return mask
 
     @staticmethod
@@ -337,7 +339,7 @@ class FourierTransform:
                     pattern_contours.append(contours[i])
 
         out = np.zeros_like(mask)
-        cv2.drawContours(out, pattern_contours, -1, 1, -1)
+        cv2.drawContours(out, pattern_contours, -1, (1.0,), -1)
         if len(pattern_contours) > 1:
             size = int(gap_distance)
             kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (size, size), (0, 0))

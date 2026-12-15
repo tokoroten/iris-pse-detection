@@ -380,7 +380,6 @@ The port also matches the C++ output format: six decimals in the CSV, float32 ar
 - `framedata.csv` has a new `PatternLumDiff` column before `PatternFrameResult`. Decimal values have six decimal places, and lines end with LF.
 - `result.json` has new `FrameStart` and `FrameEnd` keys. `Result` has new `frame_start` and `frame_end` fields.
 - `analyse_video` takes `start_frame` and `end_frame`.
-- Videos are read to the end even when the container reports fewer frames.
 - The CLI exits with 3 instead of 1 when the video file is missing. Invalid `appsettings.json` values are rejected.
 - Flash transitions are computed in float32 like the C++ IRIS. This can change a result only when a change lies within about 1e-7 of a threshold.
 - opencv-python 4.10.0.84 or later is required.

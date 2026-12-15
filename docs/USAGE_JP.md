@@ -392,7 +392,6 @@ Luminance Warnings: 5
 - `framedata.csv` の `PatternFrameResult` の前に `PatternLumDiff` 列を追加しました。小数は 6 桁で、改行は LF です。
 - `result.json` に `FrameStart` と `FrameEnd` を追加しました。`Result` にも `frame_start` と `frame_end` を追加しました。
 - `analyse_video` で `start_frame` と `end_frame` を指定できるようになりました。
-- コンテナが実際より少ないフレーム数を報告しても、動画の最後まで読みます。
 - 動画ファイルが見つからない場合、CLI の終了コードは 1 ではなく 3 になりました。`appsettings.json` の不正な値はエラーにします。
 - フラッシュの遷移を C++ 版 IRIS と同じく float32 で計算します。結果が変わるのは、変化量が閾値の 1e-7 程度以内にある場合だけです。
 - opencv-python 4.10.0.84 以降が必要です。

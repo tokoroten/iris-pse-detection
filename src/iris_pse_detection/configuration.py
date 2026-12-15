@@ -7,6 +7,7 @@
 """Configuration for IRIS analysis."""
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -213,88 +214,117 @@ class Configuration:
 
         config = cls()
 
+        def section(name: str) -> dict:
+            value = data.get(name, {})
+            if not isinstance(value, dict):
+                raise ValueError(f"appsettings.json: {name} must be an object")
+            return value
+
+        def number(sec: str, key: str, default, integer: bool = False):
+            """A finite number, or the default when the key is absent.
+
+            A null or a string would otherwise turn into NaN or a TypeError
+            deep in the analysis, and a NaN threshold silently never fires.
+            """
+            value = section(sec).get(key, default)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+            ):
+                raise ValueError(
+                    f"appsettings.json: {sec}.{key} must be a number, got {value!r}"
+                )
+            return int(value) if integer else value
+
+        def flag(sec: str, key: str, default: bool) -> bool:
+            value = section(sec).get(key, default)
+            if not isinstance(value, bool):
+                raise ValueError(
+                    f"appsettings.json: {sec}.{key} must be true or false, got {value!r}"
+                )
+            return value
+
         # Luminance settings
-        if "Luminance" in data:
-            config.luminance_flash_threshold = data["Luminance"].get(
-                "RelativeLuminanceFlashThreshold", config.luminance_flash_threshold
-            )
-            config.luminance_dark_threshold = data["Luminance"].get(
-                "RelativeDarkLuminanceThreshold", config.luminance_dark_threshold
-            )
+        config.luminance_flash_threshold = number(
+            "Luminance", "RelativeLuminanceFlashThreshold", config.luminance_flash_threshold
+        )
+        config.luminance_dark_threshold = number(
+            "Luminance", "RelativeDarkLuminanceThreshold", config.luminance_dark_threshold
+        )
 
         # Red saturation settings
-        if "RedSaturation" in data:
-            config.red_flash_threshold = data["RedSaturation"].get(
-                "FlashThreshold", config.red_flash_threshold
-            )
-            config.red_dark_threshold = data["RedSaturation"].get(
-                "RedDarkThreshold", config.red_dark_threshold
-            )
+        config.red_flash_threshold = number(
+            "RedSaturation", "FlashThreshold", config.red_flash_threshold
+        )
+        config.red_dark_threshold = number(
+            "RedSaturation", "RedDarkThreshold", config.red_dark_threshold
+        )
 
         # Flash detection settings
-        if "FlashDetection" in data:
-            config.area_proportion = data["FlashDetection"].get(
-                "AreaProportion", config.area_proportion
-            )
-            if "sRGBValues" in data["FlashDetection"]:
-                config.srgb_values = np.array(
-                    data["FlashDetection"]["sRGBValues"], dtype=np.float32
+        config.area_proportion = number("FlashDetection", "AreaProportion", config.area_proportion)
+        if "sRGBValues" in section("FlashDetection"):
+            values = section("FlashDetection")["sRGBValues"]
+            if not isinstance(values, list) or len(values) != 256 or not all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                for v in values
+            ):
+                raise ValueError(
+                    "appsettings.json: FlashDetection.sRGBValues must be 256 numbers"
                 )
+            config.srgb_values = np.array(values, dtype=np.float32)
 
         # Transition tracker settings
-        if "TransitionTracker" in data:
-            tt = data["TransitionTracker"]
-            config.max_transitions = tt.get("MaxTransitions", config.max_transitions)
-            config.min_transitions = tt.get("MinTransitions", config.min_transitions)
-            config.extended_fail_seconds = tt.get(
-                "ExtendedFailSeconds", config.extended_fail_seconds
-            )
-            config.extended_fail_window = tt.get(
-                "ExtendedFailWindow", config.extended_fail_window
-            )
-            config.warning_transitions = tt.get(
-                "WarningTransitions", config.warning_transitions
-            )
+        tt = "TransitionTracker"
+        config.max_transitions = number(tt, "MaxTransitions", config.max_transitions, True)
+        config.min_transitions = number(tt, "MinTransitions", config.min_transitions, True)
+        config.extended_fail_seconds = number(
+            tt, "ExtendedFailSeconds", config.extended_fail_seconds, True
+        )
+        config.extended_fail_window = number(
+            tt, "ExtendedFailWindow", config.extended_fail_window, True
+        )
+        config.warning_transitions = number(
+            tt, "WarningTransitions", config.warning_transitions, True
+        )
 
         # Pattern detection settings
-        if "PatternDetection" in data:
-            pd = data["PatternDetection"]
-            config.pattern_min_stripes = int(pd.get("MinStripes", config.pattern_min_stripes))
-            config.pattern_time_threshold = pd.get(
-                "TimeThreshold", config.pattern_time_threshold
-            )
-            config.pattern_area_proportion = pd.get(
-                "AreaProportion", config.pattern_area_proportion
-            )
-            config.pattern_dark_luminance_threshold = pd.get(
-                "RelativeDarkLuminanceThreshold", config.pattern_dark_luminance_threshold
-            )
-            config.pattern_relevant_area = pd.get(
-                "MinimumRelevantArea", config.pattern_relevant_area
-            )
-            config.pattern_scale_factor = pd.get("FrameScaleFactor", config.pattern_scale_factor)
-            config.pattern_minimum_scalable_width = int(pd.get(
-                "MinimumScalableResolutionWidth", config.pattern_minimum_scalable_width
-            ))
-            config.pattern_luminance_difference = pd.get(
-                "LuminanceDifference", config.pattern_luminance_difference
-            )
+        pd = "PatternDetection"
+        config.pattern_min_stripes = number(pd, "MinStripes", config.pattern_min_stripes, True)
+        config.pattern_time_threshold = number(
+            pd, "TimeThreshold", config.pattern_time_threshold
+        )
+        config.pattern_area_proportion = number(
+            pd, "AreaProportion", config.pattern_area_proportion
+        )
+        config.pattern_dark_luminance_threshold = number(
+            pd, "RelativeDarkLuminanceThreshold", config.pattern_dark_luminance_threshold
+        )
+        config.pattern_relevant_area = number(
+            pd, "MinimumRelevantArea", config.pattern_relevant_area
+        )
+        config.pattern_scale_factor = number(pd, "FrameScaleFactor", config.pattern_scale_factor)
+        config.pattern_minimum_scalable_width = number(
+            pd, "MinimumScalableResolutionWidth", config.pattern_minimum_scalable_width, True
+        )
+        config.pattern_luminance_difference = number(
+            pd, "LuminanceDifference", config.pattern_luminance_difference
+        )
 
         # Video analyser settings
-        if "VideoAnalyser" in data:
-            va = data["VideoAnalyser"]
-            config.pattern_detection_enabled = va.get(
-                "PatternDetectionEnabled", config.pattern_detection_enabled
-            )
-            config.frame_resize_enabled = va.get(
-                "FrameResizeEnabled", config.frame_resize_enabled
-            )
-            config.frame_resize_proportion = va.get(
-                "ResizeFrameProportion", config.frame_resize_proportion
-            )
+        va = "VideoAnalyser"
+        config.pattern_detection_enabled = flag(
+            va, "PatternDetectionEnabled", config.pattern_detection_enabled
+        )
+        config.frame_resize_enabled = flag(va, "FrameResizeEnabled", config.frame_resize_enabled)
+        config.frame_resize_proportion = number(
+            va, "ResizeFrameProportion", config.frame_resize_proportion
+        )
 
         # Results path
         config.results_path = data.get("ResultsPath", config.results_path)
+        if not isinstance(config.results_path, str):
+            raise ValueError("appsettings.json: ResultsPath must be a string")
 
         return config
 

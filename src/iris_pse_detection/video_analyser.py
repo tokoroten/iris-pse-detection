@@ -8,6 +8,7 @@
 
 import json
 import math
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ class VideoInfo:
     frame_size: tuple[int, int] = (0, 0)  # (width, height)
     start_frame: int = 0
     end_frame: int = -1  # -1: no limit (frame count unknown)
+    end_requested: bool = False  # end_frame came from the caller, not the metadata
 
 
 class VideoAnalyser:
@@ -80,8 +82,13 @@ class VideoAnalyser:
             output_json: If True, save results to JSON files
             progress_callback: Optional callback(progress: float) for updates
             start_frame: First frame position to analyse (C++ ``SetStartFrame``)
-            end_frame: Frame position to stop before (C++ ``SetEndFrame``);
-                defaults to the frame count. Must be below the frame count.
+            end_frame: Frame position to stop before (C++ ``SetEndFrame``).
+                Must be below the frame count. Without it the video is read
+                to the end, whatever frame count the container reports.
+
+        Raises:
+            RuntimeError: The video cannot be read, or the requested range
+                could not be read to its end.
 
         Returns:
             Result with analysis outcome
@@ -123,7 +130,10 @@ class VideoAnalyser:
             ret, frame = video.read()
             if not ret or frame is None:
                 raise RuntimeError("Could not read first frame")
-            end = self.video_info.end_frame
+            # Only a requested end limits the loop. The container's frame
+            # count can be an estimate: C++ stops there and can leave the end
+            # of the video unanalysed; the port reads to the end of the video.
+            end = self.video_info.end_frame if self.video_info.end_requested else -1
             assert self._flash_detection is not None
             self._flash_detection.start_frame = num_frames
 
@@ -173,7 +183,8 @@ class VideoAnalyser:
                     num_frames += 1
                     # Some containers report no frame count: skip progress then
                     if self.video_info.frame_count > 0:
-                        progress = num_frames / self.video_info.frame_count * 100
+                        analysed = num_frames - self.video_info.start_frame
+                        progress = min(100.0, analysed / self.video_info.frame_count * 100)
                         if progress_callback:
                             progress_callback(progress)
 
@@ -187,6 +198,7 @@ class VideoAnalyser:
             end_time = time.time()
             elapsed_ms = int((end_time - start_time) * 1000)
             print("Video analysis ended")
+            self._check_frames_read(num_frames)
             print(f"Elapsed time: {elapsed_ms} ms")
 
             # Build result
@@ -294,6 +306,33 @@ class VideoAnalyser:
                     luminance, frame_index, data, bgr_frame=frame
                 )
 
+    def _check_frames_read(self, num_frames: int) -> None:
+        """Compare the frames read with the range and fix up the frame count.
+
+        ``num_frames`` is the position after the last analysed frame.
+        """
+        info = self.video_info
+        if info.end_requested:
+            if num_frames < info.end_frame:
+                # Passing on a range that was not fully read would hide content
+                raise RuntimeError(
+                    f"Could only read frames {info.start_frame} to {num_frames - 1} "
+                    f"of the requested range {info.start_frame} to {info.end_frame - 1}"
+                )
+            return
+        if num_frames == info.end_frame:
+            return
+        if info.end_frame >= 0:
+            print(
+                f"WARNING: the video reports {info.end_frame} frames but "
+                f"{num_frames} could be read; the result covers the frames read",
+                file=sys.stderr,
+            )
+        # The result describes what was analysed (also when no count was reported)
+        info.end_frame = num_frames
+        info.frame_count = num_frames - info.start_frame
+        info.duration = num_frames / info.fps
+
     def _video_is_open(self, source_video: str, video: cv2.VideoCapture) -> bool:
         """Check if video is open and get metadata."""
         if not video.isOpened():
@@ -343,6 +382,7 @@ class VideoAnalyser:
             # C++ would go on with a negative frame count; reject instead
             raise ValueError("End frame must be greater than the start frame")
         info.start_frame, info.end_frame = start, end
+        info.end_requested = end_frame is not None
         if end >= 0:
             info.frame_count = end - start
 

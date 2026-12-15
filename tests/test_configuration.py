@@ -4,6 +4,7 @@
 """Tests for Configuration class."""
 
 import numpy as np
+import pytest
 
 from iris_pse_detection.configuration import (
     DEFAULT_SRGB_VALUES,
@@ -111,3 +112,43 @@ class TestDefaultSrgbValues:
         """Test sRGB LUT endpoints."""
         assert DEFAULT_SRGB_VALUES[0] == 0
         assert DEFAULT_SRGB_VALUES[255] == 1
+
+
+class TestFromJson:
+    """Loading appsettings.json."""
+
+    def _load(self, tmp_path, data):
+        import json
+
+        (tmp_path / "appsettings.json").write_text(json.dumps(data), encoding="utf-8")
+        return Configuration.from_json(str(tmp_path))
+
+    def test_values_are_read(self, tmp_path):
+        config = self._load(tmp_path, {
+            "PatternDetection": {"MinStripes": 10.0, "LuminanceDifference": 0.5},
+            "VideoAnalyser": {"PatternDetectionEnabled": True},
+        })
+        assert config.pattern_min_stripes == 10
+        assert isinstance(config.pattern_min_stripes, int)
+        assert config.pattern_luminance_difference == 0.5
+        assert config.pattern_detection_enabled is True
+
+    def test_missing_sections_keep_defaults(self, tmp_path):
+        config, default = self._load(tmp_path, {}), Configuration()
+        assert config.get_pattern_detection_params() == default.get_pattern_detection_params()
+        assert config.get_luminance_params() == default.get_luminance_params()
+        assert config.results_path == default.results_path
+
+    @pytest.mark.parametrize("value", [None, "0.8", True, [0.8], float("nan")])
+    def test_a_threshold_that_is_not_a_number_is_rejected(self, tmp_path, value):
+        # null would become NaN, and a NaN threshold never fires
+        with pytest.raises(ValueError, match="PatternDetection.LuminanceDifference"):
+            self._load(tmp_path, {"PatternDetection": {"LuminanceDifference": value}})
+
+    def test_a_flag_that_is_not_a_bool_is_rejected(self, tmp_path):
+        with pytest.raises(ValueError, match="VideoAnalyser.PatternDetectionEnabled"):
+            self._load(tmp_path, {"VideoAnalyser": {"PatternDetectionEnabled": "false"}})
+
+    def test_srgb_values_must_be_256_numbers(self, tmp_path):
+        with pytest.raises(ValueError, match="sRGBValues"):
+            self._load(tmp_path, {"FlashDetection": {"sRGBValues": [0.0, 1.0]}})

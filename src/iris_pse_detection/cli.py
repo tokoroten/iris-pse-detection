@@ -66,10 +66,14 @@ def main():
     video_path = Path(args.video)
     if not video_path.exists():
         print(f"Error: Video file not found: {args.video}")
-        sys.exit(1)
+        sys.exit(3)
 
-    # Load configuration
-    config = Configuration.from_json(args.config)
+    # Load configuration. Exit code 1 means a harmful video, so errors use 3.
+    try:
+        config = Configuration.from_json(args.config)
+    except ValueError as e:  # includes json.JSONDecodeError
+        print(f"Error in configuration: {e}")
+        sys.exit(3)
 
     # Override config with CLI arguments
     if args.output:

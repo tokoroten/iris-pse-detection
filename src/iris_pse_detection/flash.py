@@ -17,6 +17,17 @@ import numpy as np
 from iris_pse_detection.configuration import FlashParams
 
 
+def _cv_mean(frame: np.ndarray) -> float:
+    """Frame mean computed like C++ ``Flash::FrameMean``.
+
+    ``cv::mean`` accumulates in double and the C++ code stores the result in a
+    ``float``. ``np.mean`` on a float32 array accumulates in float32, which can
+    land just below a threshold (e.g. 19.999998 instead of 20.0) and flip a
+    transition decision.
+    """
+    return float(np.float32(cv2.mean(frame)[0]))
+
+
 @dataclass
 class CheckTransitionResult:
     """Result of checking for a flash transition."""
@@ -79,7 +90,7 @@ class Flash(ABC):
         self.current_frame = flash_values_frame
 
         self.avg_last_frame = self.avg_current_frame
-        self.avg_current_frame = float(np.mean(self.current_frame))
+        self.avg_current_frame = _cv_mean(self.current_frame)
 
     def add_frame(self) -> None:
         """
@@ -112,7 +123,7 @@ class Flash(ABC):
         """Get mean value of current frame."""
         if self.current_frame is None:
             return 0.0
-        return float(np.mean(self.current_frame))
+        return _cv_mean(self.current_frame)
 
     def check_safe_area(self, frame_difference: np.ndarray) -> float:
         """

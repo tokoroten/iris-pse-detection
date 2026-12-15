@@ -154,3 +154,25 @@ class TestFlashDetectionIntegration:
 
         # Should not trigger flash fail
         assert detection.flash_fail is False
+
+
+class TestFrameMeanPrecision:
+    """Frame mean must match C++ cv::mean (Codex review M-01)."""
+
+    def test_red_mean_on_threshold_counts_transitions(self):
+        # 205,531 red pixels (BGR 0,0,122) in 800x800 give a red mean of
+        # exactly 20.0 with cv::mean, but 19.999998 with float32 np.mean,
+        # which fell below the red flash threshold (20) and hid every flash.
+        size = 800
+        red = np.zeros((size, size, 3), dtype=np.uint8)
+        red.reshape(-1, 3)[:205531] = (0, 0, 122)
+        black = np.zeros_like(red)
+
+        detection = FlashDetection(fps=30, frame_size=(size, size), config=Configuration())
+        for i in range(8):
+            detection.set_current_frame(red if i % 2 else black)
+            data = detection.analyse_frame(frame_pos=i)
+
+        assert detection.red_saturation.avg_current_frame == 20.0
+        assert data.red_transitions == 7
+        assert data.red_frame_result == FlashResult.FlashFail

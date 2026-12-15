@@ -7,6 +7,7 @@
 """Video analyser for photosensitivity detection."""
 
 import json
+import math
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -273,7 +274,7 @@ class VideoAnalyser:
             print(f"Error: Video {source_video} could not be opened")
             return False
 
-        self.video_info.fps = int(video.get(cv2.CAP_PROP_FPS))
+        self.video_info.fps = self._get_video_fps(video.get(cv2.CAP_PROP_FPS))
         self.video_info.frame_count = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
         self.video_info.frame_size = (
             int(video.get(cv2.CAP_PROP_FRAME_WIDTH)),
@@ -292,6 +293,20 @@ class VideoAnalyser:
         print(f"Duration: {self.video_info.duration:.2f}s")
 
         return True
+
+    @staticmethod
+    def _get_video_fps(raw_fps: float) -> int:
+        """Convert the container frame rate to the integer FPS used for analysis.
+
+        The C++ original reads ``avg_frame_rate`` with FFmpeg and rounds it
+        (``round(num / (float)den)``), so 29.97 fps becomes 30. Truncating
+        with ``int()`` would give 29 and shift every time window.
+        ``math.floor(x + 0.5)`` matches ``std::round`` for positive values
+        (Python's ``round`` rounds halves to even).
+        """
+        if raw_fps <= 0:
+            return 0
+        return int(math.floor(raw_fps + 0.5))
 
     def _set_optimal_cv_threads(self, frame_size: tuple) -> None:
         """Set optimal OpenCV thread count based on resolution."""

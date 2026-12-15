@@ -17,6 +17,16 @@ from iris_pse_detection.frame_data import FrameData, proportion_to_percentage
 from iris_pse_detection.result import PatternResult
 
 
+def _to_uint8(src: np.ndarray) -> np.ndarray:
+    """Convert to 8-bit like OpenCV ``Mat::convertTo(CV_8U)``.
+
+    OpenCV uses ``saturate_cast<uchar>``: round to nearest (``cvRound``,
+    ties to even) and clamp to [0, 255]. ``astype(np.uint8)`` truncates
+    instead, so e.g. 50.9 became 50 rather than 51.
+    """
+    return np.clip(np.rint(src), 0, 255).astype(np.uint8)
+
+
 @dataclass
 class Pattern:
     """Detected pattern information."""
@@ -104,7 +114,7 @@ class FourierTransform:
         Returns:
             Binary thresholded peaks
         """
-        thresh_psd = psd.astype(np.uint8)
+        thresh_psd = _to_uint8(psd)
         _, result = cv2.threshold(thresh_psd, 7, 255, cv2.THRESH_OTSU)
         return result  # type: ignore[return-value]
 
@@ -149,7 +159,7 @@ class FourierTransform:
 
         # Inverse DFT
         ift = cv2.idft(dft, flags=cv2.DFT_REAL_OUTPUT)
-        ift = np.clip(ift * 255.0, 0, 255).astype(np.uint8)
+        ift = _to_uint8(ift * 255.0)
 
         return ift
 
@@ -310,7 +320,7 @@ class PatternDetection:
 
         # Normalize to 8-bit
         luminance_8uc = cv2.normalize(luminance, None, 0, 255, cv2.NORM_MINMAX)  # type: ignore[call-overload]
-        luminance_8uc = luminance_8uc.astype(np.uint8)
+        luminance_8uc = _to_uint8(luminance_8uc)
 
         # Check if pattern exists
         has_pattern, ift_thresh = self._has_pattern(luminance_8uc)
@@ -490,8 +500,15 @@ class PatternDetection:
         return np.array(merged), len(similar_contours[0])
 
     def _check_frame_count(self, data: FrameData) -> None:
-        """Check if pattern failure threshold reached."""
-        frames_in_window = min(self._frame_count, self.frame_time_thresh)
+        """Check if pattern failure threshold reached.
+
+        Mirrors C++ ``PatternDetection::checkFrameCount`` with
+        ``FpsFrameManager``: the threshold is always the full window length
+        (``GetCurrentFrameNum`` returns ``maxFrames``), and once the window is
+        full exactly one frame leaves it per new frame (``GetFramesToRemove``
+        returns 0 or 1).
+        """
+        frames_in_window = self.frame_time_thresh
 
         if self.pattern_frame_count.current >= frames_in_window:
             data.pattern_frame_result = PatternResult.Fail
@@ -500,11 +517,9 @@ class PatternDetection:
         else:
             data.pattern_frame_result = PatternResult.Pass
 
-        # Remove old frames from window
-        frames_to_remove = max(0, self._frame_count - self.frame_time_thresh)
-        while frames_to_remove > 0:
+        # Remove the frame leaving the window (0 or 1 per frame)
+        if self._frame_count > self.frame_time_thresh:
             self.pattern_frame_count.update_passed()
-            frames_to_remove -= 1
 
     @property
     def is_fail(self) -> bool:

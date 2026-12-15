@@ -171,6 +171,13 @@ framedata.csv と pattern_metrics.csv はバイト単位で一致しています
 - **移植:** Python は意図どおりの式（最大 10）を使っている。スレッド数は結果に影響しない。
 - **PR:** 候補（小さい修正）。
 
+### U-19 `ExtendedFailSeconds` と `ExtendedFailWindow` の設定が使われない
+
+- **場所:** `src/ConfigurationParams.h:35-36`, `src/TransitionTracker.cpp:15-25`（`EXTENDED_FAIL_SECONDS` と `EXTENDED_FAIL_WINDOW` の定数を使っている）
+- **内容:** `appsettings.json` の `TransitionTracker.ExtendedFailSeconds` / `ExtendedFailWindow` は読み込まれるが、拡張不合格の判定は 4 秒・5 秒の固定値で行われる。設定を変えても結果が変わらない。
+- **移植:** 再現（`transition_tracker.py` の定数）。USAGE に「使われない」と明記した。
+- **PR:** 候補（低優先）。設定値を使うか、設定項目を削除するか。
+
 ### U-12 `getHarmonicPeaks` が計算結果を捨てている
 
 - **場所:** `src/PatternDetection.cpp:1705-1756`

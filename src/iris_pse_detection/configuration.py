@@ -161,7 +161,7 @@ class Configuration:
             # Return default configuration
             return cls()
 
-        with open(config_path, "r") as f:
+        with open(config_path) as f:
             # Remove comments from JSON (not standard but used in the original)
             content = f.read()
             # Simple comment removal (single-line comments)

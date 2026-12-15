@@ -6,8 +6,8 @@
 import numpy as np
 import pytest
 
-from iris_pse_detection.flash_detection import FlashDetection
 from iris_pse_detection.configuration import Configuration
+from iris_pse_detection.flash_detection import FlashDetection
 from iris_pse_detection.result import FlashResult
 
 
@@ -150,7 +150,7 @@ class TestFlashDetectionIntegration:
             brightness = int(i * 8)  # 0 to 232 over 30 frames
             frame = np.full((100, 100, 3), brightness, dtype=np.uint8)
             detection.set_current_frame(frame)
-            data = detection.analyse_frame(frame_pos=i)
+            detection.analyse_frame(frame_pos=i)
 
         # Should not trigger flash fail
         assert detection.flash_fail is False

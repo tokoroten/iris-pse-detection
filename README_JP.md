@@ -62,7 +62,6 @@ print(result.overall_result)
 
 - numpy >= 1.22
 - opencv-python >= 4.6
-- scipy >= 1.8
 
 ## 精度に関する注意
 

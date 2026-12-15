@@ -6,7 +6,6 @@
 
 """Flash detection orchestration for IRIS analysis."""
 
-from typing import Tuple
 
 import numpy as np
 
@@ -28,7 +27,7 @@ class FlashDetection:
     def __init__(
         self,
         fps: int,
-        frame_size: Tuple[int, int],
+        frame_size: tuple[int, int],
         config: Configuration,
     ):
         """

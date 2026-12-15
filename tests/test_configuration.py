@@ -4,14 +4,13 @@
 """Tests for Configuration class."""
 
 import numpy as np
-import pytest
 
 from iris_pse_detection.configuration import (
+    DEFAULT_SRGB_VALUES,
     Configuration,
     FlashParams,
-    TransitionTrackerParams,
     PatternDetectionParams,
-    DEFAULT_SRGB_VALUES,
+    TransitionTrackerParams,
 )
 
 

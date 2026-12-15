@@ -8,7 +8,6 @@
 
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import List
 
 
 class FlashResult(IntEnum):
@@ -64,7 +63,7 @@ class Result:
     analysis_time: int = 0  # milliseconds
     total_frames: int = 0
     overall_result: AnalysisResult = AnalysisResult.Pass
-    results: List[AnalysisResult] = field(default_factory=list)
+    results: list[AnalysisResult] = field(default_factory=list)
     total_luminance_incidents: TotalFlashIncidents = field(default_factory=TotalFlashIncidents)
     total_red_incidents: TotalFlashIncidents = field(default_factory=TotalFlashIncidents)
     pattern_fail_frames: int = 0

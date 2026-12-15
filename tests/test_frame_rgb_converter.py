@@ -6,8 +6,8 @@
 import numpy as np
 import pytest
 
-from iris_pse_detection.frame_rgb_converter import FrameRgbConverter
 from iris_pse_detection.configuration import DEFAULT_SRGB_VALUES
+from iris_pse_detection.frame_rgb_converter import FrameRgbConverter
 
 
 class TestFrameRgbConverter:

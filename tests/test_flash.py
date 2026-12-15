@@ -6,8 +6,8 @@
 import numpy as np
 import pytest
 
-from iris_pse_detection.flash import RelativeLuminance, RedSaturation, Flash
 from iris_pse_detection.configuration import FlashParams
+from iris_pse_detection.flash import Flash, RedSaturation, RelativeLuminance
 
 
 class TestRelativeLuminance:

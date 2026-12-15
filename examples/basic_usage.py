@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Basic usage example for IRIS-PSE-Detection."""
 
-from iris_pse_detection import VideoAnalyser, Configuration
+from iris_pse_detection import Configuration, VideoAnalyser
 from iris_pse_detection.result import AnalysisResult
 
 
@@ -37,14 +37,14 @@ def main():
 
     # Luminance flash incidents
     lum = result.total_luminance_incidents
-    print(f"\nLuminance incidents:")
+    print("\nLuminance incidents:")
     print(f"  Flash failures: {lum.flash_fail_frames}")
     print(f"  Extended failures: {lum.extended_fail_frames}")
     print(f"  Warnings: {lum.pass_with_warning_frames}")
 
     # Red flash incidents
     red = result.total_red_incidents
-    print(f"\nRed flash incidents:")
+    print("\nRed flash incidents:")
     print(f"  Flash failures: {red.flash_fail_frames}")
     print(f"  Extended failures: {red.extended_fail_frames}")
     print(f"  Warnings: {red.pass_with_warning_frames}")

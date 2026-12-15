@@ -40,6 +40,7 @@ src/iris_pse_detection/
 ├── flash.py              # 輝度・赤色フラッシュ計算
 ├── transition_tracker.py # 遷移カウントとスライディングウィンドウ
 ├── frame_data.py         # フレームデータ構造
+├── frame_window.py       # スライディングウィンドウ (FpsFrameWindow) と Counter
 ├── frame_rgb_converter.py # sRGB変換
 ├── pattern_detection.py  # パターン検出（オプション）
 └── result.py             # 解析結果構造
@@ -48,14 +49,15 @@ src/iris_pse_detection/
 ## 重要な実装詳細
 
 ### FpsFrameManager パターン
-C++ の `FpsFrameManager` はスライディングウィンドウを管理し、`framesToRemove` として 0 または 1 を返します。Python でも同じパターンを使用:
+C++ の `FpsFrameManager` はスライディングウィンドウを管理し、`framesToRemove` として 0 または 1 を返します。`GetCurrentFrameNum` は経過フレーム数ではなく常に `maxFrames` を返します。
+
+Python では `frame_window.py` の `FpsFrameWindow`（ウィンドウ）と `Counter`（累積カウンタ）に一本化しています。各検出器で独自に再実装しないこと（issue #1 は再実装のずれが原因）。
 
 ```python
-if self._current_frames >= self._max_frames:
-    self._frames_to_remove = 1
-else:
-    self._frames_to_remove = 0
-    self._current_frames += 1
+window = FpsFrameWindow(max_frames)
+window.add_frame()                      # 1フレームごとに1回
+for _ in range(window.frames_to_remove):
+    counter.update_passed()
 ```
 
 ### フレーム0のスキップ

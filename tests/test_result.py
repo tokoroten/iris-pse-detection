@@ -3,14 +3,13 @@
 
 """Tests for Result types and enums."""
 
-import pytest
 
 from iris_pse_detection.result import (
+    AnalysisResult,
     FlashResult,
     PatternResult,
-    AnalysisResult,
-    TotalFlashIncidents,
     Result,
+    TotalFlashIncidents,
 )
 
 

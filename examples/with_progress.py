@@ -2,7 +2,8 @@
 """Example with progress callback and custom configuration."""
 
 import sys
-from iris_pse_detection import VideoAnalyser, Configuration
+
+from iris_pse_detection import Configuration, VideoAnalyser
 
 
 def progress_callback(progress: float) -> None:

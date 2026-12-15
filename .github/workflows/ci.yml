@@ -52,7 +52,7 @@ jobs:
         run: uv sync --all-extras
 
       - name: Run ruff
-        run: uv run ruff check src/
+        run: uv run ruff check src/ tests/ examples/
 
   typecheck:
     runs-on: ubuntu-latest

@@ -3,7 +3,6 @@
 
 """Tests for FrameData class."""
 
-import pytest
 
 from iris_pse_detection.frame_data import FrameData, ms_to_timespan, proportion_to_percentage
 from iris_pse_detection.result import FlashResult, PatternResult

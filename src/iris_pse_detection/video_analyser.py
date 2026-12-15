@@ -9,9 +9,9 @@
 import json
 import math
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -29,7 +29,7 @@ class VideoInfo:
     fps: int = 0
     frame_count: int = 0
     duration: float = 0.0
-    frame_size: Tuple[int, int] = (0, 0)  # (width, height)
+    frame_size: tuple[int, int] = (0, 0)  # (width, height)
 
 
 class VideoAnalyser:
@@ -40,7 +40,7 @@ class VideoAnalyser:
     trigger photosensitive seizures.
     """
 
-    def __init__(self, config: Optional[Configuration] = None):
+    def __init__(self, config: Configuration | None = None):
         """
         Initialize video analyser.
 
@@ -54,8 +54,8 @@ class VideoAnalyser:
         self.config = config or Configuration()
         self.video_info = VideoInfo()
 
-        self._flash_detection: Optional[FlashDetection] = None
-        self._pattern_detection: Optional[PatternDetection] = None
+        self._flash_detection: FlashDetection | None = None
+        self._pattern_detection: PatternDetection | None = None
 
         # Output paths
         self._result_json_path: str = ""
@@ -66,7 +66,7 @@ class VideoAnalyser:
         self,
         source_video: str,
         output_json: bool = False,
-        progress_callback: Optional[Callable[[float], None]] = None,
+        progress_callback: Callable[[float], None] | None = None,
     ) -> Result:
         """
         Analyze a video file for photosensitivity hazards.
@@ -100,8 +100,8 @@ class VideoAnalyser:
             start_time = time.time()
 
             # Data collection
-            all_frame_data: List[FrameData] = []
-            non_pass_data: List[FrameData] = []
+            all_frame_data: list[FrameData] = []
+            non_pass_data: list[FrameData] = []
 
             # Open CSV file for writing
             csv_path = Path(self._frame_data_path)
@@ -376,8 +376,8 @@ class VideoAnalyser:
     def _serialize_results(
         self,
         result: Result,
-        all_frame_data: List[FrameData],
-        non_pass_data: List[FrameData],
+        all_frame_data: list[FrameData],
+        non_pass_data: list[FrameData],
     ) -> None:
         """Write results to JSON files."""
         # Result JSON

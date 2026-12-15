@@ -5,10 +5,10 @@
 
 import pytest
 
-from iris_pse_detection.transition_tracker import TransitionTracker, Counter, FlashResults
 from iris_pse_detection.configuration import TransitionTrackerParams
 from iris_pse_detection.frame_data import FrameData
 from iris_pse_detection.result import FlashResult
+from iris_pse_detection.transition_tracker import Counter, FlashResults, TransitionTracker
 
 
 class TestCounter:

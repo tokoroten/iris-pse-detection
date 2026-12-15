@@ -9,7 +9,6 @@
 from abc import ABC, abstractmethod
 from collections import deque
 from dataclasses import dataclass
-from typing import Optional, Tuple
 
 import cv2
 import numpy as np
@@ -44,7 +43,7 @@ class Flash(ABC):
     def __init__(
         self,
         fps: int,
-        frame_size: Tuple[int, int],
+        frame_size: tuple[int, int],
         flash_params: FlashParams,
     ):
         """
@@ -60,8 +59,8 @@ class Flash(ABC):
         self.frame_size = frame_size[0] * frame_size[1]  # total pixels
         self.safe_area = int(self.frame_size * flash_params.area_proportion)
 
-        self.current_frame: Optional[np.ndarray] = None
-        self.last_frame: Optional[np.ndarray] = None
+        self.current_frame: np.ndarray | None = None
+        self.last_frame: np.ndarray | None = None
 
         self.avg_current_frame: float = 0.0
         self.avg_last_frame: float = 0.0
@@ -95,7 +94,7 @@ class Flash(ABC):
         """Advance the one-second window (called once per frame)."""
         self.window.add_frame()
 
-    def frame_difference(self) -> Optional[np.ndarray]:
+    def frame_difference(self) -> np.ndarray | None:
         """Calculate difference between current and last frame."""
         if self.current_frame is None or self.last_frame is None:
             return None

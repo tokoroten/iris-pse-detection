@@ -24,7 +24,7 @@ jobs:
         run: uv run pytest tests/ -v
 
       - name: Run linter
-        run: uv run ruff check src/
+        run: uv run ruff check src/ tests/ examples/
 
       - name: Run type check
         run: uv pip install mypy && uv run mypy src/iris_pse_detection --ignore-missing-imports

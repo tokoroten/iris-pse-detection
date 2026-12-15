@@ -7,7 +7,6 @@
 """Pattern detection for IRIS analysis using Fourier transform."""
 
 from dataclasses import dataclass
-from typing import List, Tuple
 
 import cv2
 import numpy as np
@@ -40,7 +39,7 @@ class Pattern:
 class FourierTransform:
     """Fourier transform operations for pattern detection."""
 
-    def __init__(self, center_point: Tuple[int, int]):
+    def __init__(self, center_point: tuple[int, int]):
         """
         Initialize with center point for FFT operations.
 
@@ -49,7 +48,7 @@ class FourierTransform:
         """
         self.center_point = center_point
 
-    def get_psd(self, src: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def get_psd(self, src: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
         Get power spectral density components.
 
@@ -147,7 +146,7 @@ class FourierTransform:
         dft = cv2.dft(padded, flags=cv2.DFT_SCALE | cv2.DFT_COMPLEX_OUTPUT)
         return dft
 
-    def _get_dft_components(self, dft: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    def _get_dft_components(self, dft: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """Get magnitude and phase from DFT."""
         real = dft[:, :, 0]
         imag = dft[:, :, 1]
@@ -201,7 +200,7 @@ class PatternDetection:
     def __init__(
         self,
         fps: int,
-        frame_size: Tuple[int, int],
+        frame_size: tuple[int, int],
         params: PatternDetectionParams,
     ):
         """
@@ -309,7 +308,7 @@ class PatternDetection:
 
         return Pattern()
 
-    def _has_pattern(self, luminance_frame: np.ndarray) -> Tuple[bool, np.ndarray]:
+    def _has_pattern(self, luminance_frame: np.ndarray) -> tuple[bool, np.ndarray]:
         """Check if frame has a repetitive pattern."""
         ft = FourierTransform(self.center_point)
         magnitude, phase, power_spectrum = ft.get_psd(luminance_frame)
@@ -341,7 +340,7 @@ class PatternDetection:
 
     def _get_pattern_region(
         self, thresh_ift: np.ndarray, luminance_frame: np.ndarray
-    ) -> Tuple[np.ndarray, int]:
+    ) -> tuple[np.ndarray, int]:
         """Get pattern region mask and component count."""
         # Find contours
         thresh_contours = self._get_contours(thresh_ift)
@@ -394,7 +393,7 @@ class PatternDetection:
                 np.mean(luminance_frame[dark_components > 0])
             )
 
-    def _get_contours(self, src: np.ndarray) -> List[np.ndarray]:
+    def _get_contours(self, src: np.ndarray) -> list[np.ndarray]:
         """Get contours from binary image."""
         contours, _ = cv2.findContours(
             src, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
@@ -402,7 +401,7 @@ class PatternDetection:
         return list(contours)
 
     def _move_bigger_contours(
-        self, contours: List[np.ndarray], src: np.ndarray
+        self, contours: list[np.ndarray], src: np.ndarray
     ) -> np.ndarray:
         """Keep only contours larger than threshold."""
         contours_mat = np.zeros(src.shape, dtype=np.uint8)
@@ -413,7 +412,7 @@ class PatternDetection:
 
         return contours_mat
 
-    def _get_biggest_contour(self, contours: List[np.ndarray]) -> np.ndarray:
+    def _get_biggest_contour(self, contours: list[np.ndarray]) -> np.ndarray:
         """Get contour with largest area."""
         if not contours:
             return np.array([])
@@ -430,8 +429,8 @@ class PatternDetection:
         return biggest
 
     def _get_pattern_contour(
-        self, contours: List[np.ndarray]
-    ) -> Tuple[np.ndarray, int]:
+        self, contours: list[np.ndarray]
+    ) -> tuple[np.ndarray, int]:
         """Get pattern contour and component count."""
         if len(contours) < 5:
             return self._get_biggest_contour(contours), 0
@@ -439,8 +438,8 @@ class PatternDetection:
             return self._get_similar_contours(contours)
 
     def _get_similar_contours(
-        self, contours: List[np.ndarray]
-    ) -> Tuple[np.ndarray, int]:
+        self, contours: list[np.ndarray]
+    ) -> tuple[np.ndarray, int]:
         """Group contours by shape similarity."""
         similar_contours = []
 

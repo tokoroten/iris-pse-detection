@@ -27,14 +27,27 @@ mkdir -p /out
 RUN_DIR=$(mktemp -d)
 cp "$APP_DIR/appsettings.json" "$RUN_DIR/"
 cd "$RUN_DIR"
+failed=()
 for video in /videos/*; do
     [ -f "$video" ] || continue
     name=$(basename "$video")
     echo "== $name"
     mkdir -p "$RUN_DIR/metrics/$name"
-    IRIS_PATTERN_METRICS="$RUN_DIR/metrics/$name/pattern_metrics.csv" \
+    # IrisApp exits with 0 whatever the result, so a crash or a missing
+    # output file is the only sign of a failed analysis
+    if ! IRIS_PATTERN_METRICS="$RUN_DIR/metrics/$name/pattern_metrics.csv" \
         "$APP_DIR/IrisApp" -v "$video" -p "$PATTERN" -j 1 > "$RUN_DIR/metrics/$name/log.txt" 2>&1 \
-        || echo "   exit $?"
+        || [ ! -f "$RUN_DIR/Results/$name/framedata.csv" ] \
+        || [ ! -f "$RUN_DIR/Results/$name/result.json" ]; then
+        echo "   FAILED (see $name/log.txt)"
+        failed+=("$name")
+    fi
+    # Replace, not merge, the previous output so a failed run leaves nothing stale
+    rm -rf "/out/$name"
 done
 cp -r "$RUN_DIR"/metrics/. /out/
-cp -r "$RUN_DIR"/Results/. /out/
+[ -d "$RUN_DIR/Results" ] && cp -r "$RUN_DIR"/Results/. /out/
+if [ ${#failed[@]} -gt 0 ]; then
+    echo "${#failed[@]} video(s) failed: ${failed[*]}" >&2
+    exit 1
+fi

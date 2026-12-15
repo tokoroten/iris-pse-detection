@@ -120,9 +120,16 @@ def main() -> int:
 
     videos = sorted(
         p for p in args.videos.iterdir()
-        if p.is_file() and (args.cpp_out / p.name).is_dir()
-        and (not args.only or p.name in args.only)
+        if p.is_file() and (not args.only or p.name in args.only)
     )
+    unknown = set(args.only or ()) - {p.name for p in videos}
+    if unknown:
+        parser.error(f"not in {args.videos}: {', '.join(sorted(unknown))}")
+    if not videos:
+        parser.error(f"no videos to compare in {args.videos}")
+    if args.run and args.cpp_out.resolve() == args.py_out.resolve():
+        # The Python run would overwrite the C++ output and compare it with itself
+        parser.error("cpp_out and py_out must be different directories")
     if args.run:
         run_python(videos, args.py_out)
 
@@ -130,6 +137,9 @@ def main() -> int:
     for video in videos:
         cpp_dir, py_dir = args.cpp_out / video.name, args.py_out / video.name
         report = []
+        if not cpp_dir.is_dir():
+            # A missing reference is a failure, not a video to skip
+            report.append("  C++ output: missing")
         for file, key in (("framedata.csv", "Frame"), ("pattern_metrics.csv", "frame")):
             if (cpp_dir / file).exists() and (py_dir / file).exists():
                 report += compare_rows(file, read_csv(cpp_dir / file), read_csv(py_dir / file), key)

@@ -60,7 +60,7 @@ print(result.overall_result)
 ## 依存関係
 
 - numpy >= 1.22
-- opencv-python >= 4.6
+- opencv-python >= 4.10.0.84
 
 ## 精度に関する注意
 

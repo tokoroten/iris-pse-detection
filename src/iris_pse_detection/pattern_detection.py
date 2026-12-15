@@ -659,8 +659,10 @@ class PatternDetection:
         Returns the count and the 8-bit light and dark component masks.
         """
         mask8 = _scale_u8(pattern_mask, COLORSPACE_MAX_COLORS)
-        # OTSU works on at most 16 bits
-        mask16 = _normalize(mask8, 0, BIT16_MAX, cv2.CV_16U)
+        # OTSU works on at most 16 bits. The 0/1 mask is scaled directly;
+        # upstream 6b901de normalises it with NORM_MINMAX, which turns a mask
+        # covering the whole frame into zeros (UPSTREAM_ISSUES.md U-16).
+        mask16 = np.where(pattern_mask > 0, BIT16_MAX, 0).astype(np.uint16)
         lum16 = _normalize(luminance, 0, BIT16_MAX, cv2.CV_16U)
         pattern = cv2.bitwise_and(lum16, mask16, mask=mask8)
         min_val, max_val, _, _ = cv2.minMaxLoc(pattern)

@@ -7,7 +7,7 @@
 #       -v <out dir>:/out iris-cpp-ref build_and_run.sh 1
 #   docker run --rm -v <IRIS checkout>:/src:ro iris-cpp-ref run_tests.sh
 #
-# The port fixes two upstream bugs (UPSTREAM_ISSUES.md U-01, U-02), so its
+# The port fixes three upstream bugs (UPSTREAM_ISSUES.md U-01, U-02, U-16), so its
 # reference checkout is upstream 6b901de plus those fixes:
 #   git clone -b iris-py-reference https://github.com/tokoroten/IRIS.git
 

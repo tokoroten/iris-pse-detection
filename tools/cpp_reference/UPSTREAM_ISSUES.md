@@ -4,11 +4,11 @@ Python 移植と C++ の一致性を確認する過程で見つけた、上流 [
 対象は 6b901de（2026-12 リリース）で、行番号もこのコミットのものです。
 
 本パッケージは一致性を優先しており、ここに挙げた挙動も原則としてそのまま再現しています（「移植」欄）。
-ただし U-01 と U-02 は移植側で修正済みで、上流に PR を出しています。
+ただし U-01、U-02、U-16 は移植側で修正済みで、上流に PR を出しています。
 上流に PR を出すかどうかは「PR」欄で判断します。
 
-一致性確認の参照ビルドは、6b901de に U-01 と U-02 の修正を加えた
-[tokoroten/IRIS `iris-py-reference`](https://github.com/tokoroten/IRIS/tree/iris-py-reference)（b4d52f0）です。
+一致性確認の参照ビルドは、6b901de に U-01、U-02、U-16 の修正を加えた
+[tokoroten/IRIS `iris-py-reference`](https://github.com/tokoroten/IRIS/tree/iris-py-reference)（66a3b3d）です。
 この参照ビルドと、`make_test_videos.py` の合成動画 18 本、上流テスト動画 15 本、issue #1 の動画 5 本で、`compare.py --strict` を実行しました。
 framedata.csv と pattern_metrics.csv はバイト単位で一致しています。
 
@@ -95,7 +95,8 @@ framedata.csv と pattern_metrics.csv はバイト単位で一致しています
   - その結果、`bitwise_and` 後のパターンが全部 0 になり、明部の輪郭が見つからず、縞の数は 0 になる。
   - 例: 300×300、幅 12 px の白黒縦縞（60 フレーム）は、縞 0 本・パターン失敗 0 フレームで Pass。右側 60 px を黒くしただけの動画は、19 本・57 フレームで Fail。
   - 再現動画は `make_test_videos.py` の `pat_fullframe_300.avi` と `pat_nearfull_300.avi`。
-- **移植:** 再現（`pattern_detection.py` `_get_pattern_components`）。
+- **確認:** 上流の C++ でも再現（Pass・0 フレーム）。修正後は Fail・54 フレーム。修正しても既存の 36 本の出力は変わらない。
+- **移植:** 修正済み。0/1 のマスクを直接 0/65535 にする（`pattern_detection.py` `_get_pattern_components`）。
 - **PR:** [electronicarts/IRIS#18](https://github.com/electronicarts/IRIS/pull/18)。正規化をやめ、`patternMask.convertTo(patternMask, CV_16UC1, BIT16_MAX)` で 0/1 を直接 0/65535 にする。部分マスクでは値が変わらない。
 
 ## 境界条件・未定義動作

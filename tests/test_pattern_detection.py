@@ -128,6 +128,17 @@ class TestPatternDetector:
         assert pattern.area == pytest.approx(31.5486, abs=1e-3)
         assert pattern.luminance_difference == pytest.approx(1.0)
 
+    def test_stripes_covering_the_whole_frame_are_detected(self):
+        # Upstream 6b901de normalises the all-ones mask to zeros and counts
+        # no stripes here (U-16)
+        frame = np.zeros((300, 300, 3), dtype=np.uint8)
+        for x in range(0, 300, 24):
+            frame[:, x:x + 12] = 255
+        pattern = self._detect(frame)
+        assert pattern.area == pytest.approx(100.0)
+        assert pattern.n_components >= 8
+        assert pattern.luminance_difference == pytest.approx(1.0)
+
     def test_blank_frame_has_no_pattern(self):
         pattern = self._detect(np.full((HEIGHT, WIDTH, 3), 128, dtype=np.uint8))
         assert pattern.area == 0

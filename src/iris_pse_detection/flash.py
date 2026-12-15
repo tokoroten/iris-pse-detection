@@ -128,7 +128,7 @@ class Flash(ABC):
             Average difference if safe area exceeded, 0 otherwise
         """
         # Count non-zero pixels (where change occurred)
-        variation = np.count_nonzero(frame_difference)
+        variation = int(np.count_nonzero(frame_difference))
         self.flash_area = f32(f32(variation) / f32(self.frame_size))
 
         if variation >= self.safe_area:

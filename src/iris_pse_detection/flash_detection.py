@@ -63,6 +63,10 @@ class FlashDetection:
             params=config.get_transition_tracker_params(),
         )
 
+        # Position of the first analysed frame (C++ setStartFrame); it has no
+        # previous frame to compare against
+        self.start_frame = 0
+
         # State for accumulating differences
         self._last_lum_avg_diff_acc: float = 0.0
         self._last_red_avg_diff_acc: float = 0.0
@@ -141,9 +145,9 @@ class FlashDetection:
         data.red_average = Flash.roundoff(self.red_saturation.avg_current_frame)
         data.average_red_diff_acc = Flash.roundoff(self._last_red_avg_diff_acc)
 
-        # Only update transition tracker for frame_pos != 0 (matches C++ behavior)
-        # Frame 0 has no previous frame to compare against
-        if frame_pos != 0:
+        # Only update the transition tracker after the first analysed frame,
+        # which has no previous frame to compare against (C++ m_startFrame)
+        if frame_pos != self.start_frame:
             # Update transition tracker
             self.transition_tracker.set_transitions(
                 lum_transition,

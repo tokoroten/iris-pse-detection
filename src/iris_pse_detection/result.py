@@ -62,6 +62,8 @@ class Result:
     video_len: float = 0.0
     analysis_time: int = 0  # milliseconds
     total_frames: int = 0
+    frame_start: int = 0
+    frame_end: int = 0
     overall_result: AnalysisResult = AnalysisResult.Pass
     results: list[AnalysisResult] = field(default_factory=list)
     total_luminance_incidents: TotalFlashIncidents = field(default_factory=TotalFlashIncidents)
@@ -73,6 +75,8 @@ class Result:
             "VideoLen": self.video_len,
             "AnalysisTime": self.analysis_time,
             "TotalFrames": self.total_frames,
+            "FrameStart": self.frame_start,
+            "FrameEnd": self.frame_end,
             "OverallResult": self.overall_result.name,
             "Results": [r.name for r in self.results],
             "TotalLuminanceIncidents": self.total_luminance_incidents.to_dict(),

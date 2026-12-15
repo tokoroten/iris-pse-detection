@@ -91,6 +91,17 @@ def main(out: Path) -> None:
         stripe[:, k * 32:(k + 1) * 32] = (0, 0, 255) if k % 2 else (0, 150, 0)
     write(out, "pat_redgreen_640.avi", [stripe] * 45)
 
+    # Stripes over the whole frame, and the same stripes with the right edge
+    # black: upstream finds no stripes in the first one (UPSTREAM_ISSUES.md U-16)
+    size = 300
+    stripe = np.zeros((size, size, 3), np.uint8)
+    for x in range(0, size, 24):
+        stripe[:, x:x + 12] = 255
+    write(out, "pat_fullframe_300.avi", [stripe] * 60)
+    stripe = stripe.copy()
+    stripe[:, size - 60:] = 0
+    write(out, "pat_nearfull_300.avi", [stripe] * 60)
+
     # Content without a pattern: blurred noise and a gradient pan
     noise = [cv2.GaussianBlur(rng.integers(0, 256, (h, w, 3), dtype=np.uint8), (0, 0), 6)
              for _ in range(45)]

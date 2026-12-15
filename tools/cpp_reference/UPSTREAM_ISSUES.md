@@ -9,7 +9,7 @@ Python 移植と C++ の一致性を確認する過程で見つけた、上流 [
 
 一致性確認の参照ビルドは、6b901de に U-01 と U-02 の修正を加えた
 [tokoroten/IRIS `iris-py-reference`](https://github.com/tokoroten/IRIS/tree/iris-py-reference)（b4d52f0）です。
-この参照ビルドと、`make_test_videos.py` の合成動画 16 本、上流テスト動画 15 本、issue #1 の動画 5 本で、`compare.py --strict` を実行しました。
+この参照ビルドと、`make_test_videos.py` の合成動画 18 本、上流テスト動画 15 本、issue #1 の動画 5 本で、`compare.py --strict` を実行しました。
 framedata.csv と pattern_metrics.csv はバイト単位で一致しています。
 
 上流の状況：
@@ -85,6 +85,18 @@ framedata.csv と pattern_metrics.csv はバイト単位で一致しています
   - 一般的な prominence の定義（次の高いピークまでの最小値）とは異なる。
 - **移植:** 再現。
 - **PR:** 要検討（U-04 とまとめて扱うのがよい）。
+
+### U-16 画面全体を覆う縞模様が検出されない
+
+- **場所:** `src/PatternDetection.cpp:700-702`（`getPatternComponents`）
+- **内容:**
+  - 0/1 のパターンマスクを `* 255` したあと、`cv::normalize(..., NORM_MINMAX, CV_16UC1)` で 16 ビットにしている。
+  - マスクが全画素 1（縞が画面全体を覆う）だと最小値と最大値が等しく、正規化で全画素 0 になる。
+  - その結果、`bitwise_and` 後のパターンが全部 0 になり、明部の輪郭が見つからず、縞の数は 0 になる。
+  - 例: 300×300、幅 12 px の白黒縦縞（60 フレーム）は、縞 0 本・パターン失敗 0 フレームで Pass。右側 60 px を黒くしただけの動画は、19 本・57 フレームで Fail。
+  - 再現動画は `make_test_videos.py` の `pat_fullframe_300.avi` と `pat_nearfull_300.avi`。
+- **移植:** 再現（`pattern_detection.py` `_get_pattern_components`）。
+- **PR:** [electronicarts/IRIS#18](https://github.com/electronicarts/IRIS/pull/18)。正規化をやめ、`patternMask.convertTo(patternMask, CV_16UC1, BIT16_MAX)` で 0/1 を直接 0/65535 にする。部分マスクでは値が変わらない。
 
 ## 境界条件・未定義動作
 

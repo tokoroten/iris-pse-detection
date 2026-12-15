@@ -81,19 +81,21 @@ class FlashDetection:
         self.luminance.set_current_frame(srgb_frame)
         self.red_saturation.set_current_frame(srgb_frame)
 
-    def analyse_frame(self, frame_pos: int = 0) -> FrameData:
+    def analyse_frame(self, frame_pos: int = 0, data: FrameData | None = None) -> FrameData:
         """
         Analyze current frame for flash transitions.
 
         Args:
             frame_pos: Current frame position in video
+            data: FrameData to write the results into. A new one is created
+                when omitted.
 
         Returns:
             FrameData with analysis results
         """
-        # Calculate time in milliseconds
-        time_ms = int((frame_pos / self.fps) * 1000) if self.fps > 0 else 0
-        data = FrameData.create(frame_pos, time_ms)
+        if data is None:
+            time_ms = int((frame_pos / self.fps) * 1000) if self.fps > 0 else 0
+            data = FrameData.create(frame_pos, time_ms)
 
         # Update frame managers (must be called before check_transition)
         # This mimics FpsFrameManager::AddFrame which updates all managers at once

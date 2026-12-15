@@ -243,23 +243,7 @@ class VideoAnalyser:
 
         # Flash detection
         self._flash_detection.set_current_frame(frame)
-        flash_data = self._flash_detection.analyse_frame(frame_index)
-
-        # Copy flash results to data
-        data.luminance_average = flash_data.luminance_average
-        data.luminance_flash_area = flash_data.luminance_flash_area
-        data.average_luminance_diff = flash_data.average_luminance_diff
-        data.average_luminance_diff_acc = flash_data.average_luminance_diff_acc
-        data.red_average = flash_data.red_average
-        data.red_flash_area = flash_data.red_flash_area
-        data.average_red_diff = flash_data.average_red_diff
-        data.average_red_diff_acc = flash_data.average_red_diff_acc
-        data.luminance_transitions = flash_data.luminance_transitions
-        data.red_transitions = flash_data.red_transitions
-        data.luminance_extended_fail_count = flash_data.luminance_extended_fail_count
-        data.red_extended_fail_count = flash_data.red_extended_fail_count
-        data.luminance_frame_result = flash_data.luminance_frame_result
-        data.red_frame_result = flash_data.red_frame_result
+        self._flash_detection.analyse_frame(frame_index, data)
 
         # Pattern detection
         if self._pattern_detection is not None and self._flash_detection is not None:

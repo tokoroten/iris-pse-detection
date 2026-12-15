@@ -5,6 +5,7 @@
 #   docker build -t iris-cpp-ref tools/cpp_reference
 #   docker run --rm -v <IRIS checkout>:/src:ro -v <videos>:/videos:ro \
 #       -v <out dir>:/out iris-cpp-ref build_and_run.sh 1
+#   docker run --rm -v <IRIS checkout>:/src:ro iris-cpp-ref run_tests.sh
 
 FROM ubuntu:24.04
 
@@ -32,7 +33,7 @@ RUN ($VCPKG_ROOT/vcpkg install --x-install-root=/deps/vcpkg_installed \
                        $VCPKG_ROOT/buildtrees/*/install-*-out.log 2>/dev/null; exit 1)) \
     && rm -rf $VCPKG_ROOT/buildtrees $VCPKG_ROOT/downloads $VCPKG_ROOT/packages
 
-COPY build_and_run.sh /usr/local/bin/build_and_run.sh
-RUN chmod +x /usr/local/bin/build_and_run.sh
+COPY build_and_run.sh run_tests.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/build_and_run.sh /usr/local/bin/run_tests.sh
 
 WORKDIR /work
